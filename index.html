@@ -200,12 +200,12 @@ function custRows(){
   }
   return list.map(function(x){
     var b=x.b, cls=b>0?'b-owed':'b-ok', txt=b>0?fmt(b)+' ج.م':'مسدد';
-    return '<div class="row">'+
-      '<div class="info" data-act="open" data-id="'+x.c.id+'">'+
+    return '<div class="row tap" role="button" tabindex="0" aria-label="حساب '+esc(x.c.name)+'" data-act="open" data-id="'+x.c.id+'">'+
+      '<div class="info">'+
         '<div class="nm">'+esc(x.c.name)+'</div>'+
         '<div class="cd">'+(x.c.phone?esc(x.c.phone):'من غير رقم')+'</div>'+
       '</div>'+
-      '<div class="badge '+cls+'" data-act="open" data-id="'+x.c.id+'">'+txt+'</div>'+
+      '<div class="badge '+cls+'">'+txt+'</div>'+
       '<button class="wabtn" data-act="remind" data-id="'+x.c.id+'" aria-label="تذكير واتساب">'+WA_SVG+'</button>'+
     '</div>';
   }).join('');
@@ -288,7 +288,7 @@ function entryForm(id,type){
 function stockView(){
   var rows=S.items.map(function(it){
     return '<div class="row">'+
-      '<div class="info" data-act="editItem" data-id="'+it.id+'">'+
+      '<div class="info" role="button" tabindex="0" aria-label="تعديل '+esc(it.name)+'" data-act="editItem" data-id="'+it.id+'">'+
         '<div class="nm">'+esc(it.name)+'</div>'+
         '<div class="pr">'+fmt(it.price)+' ج.م</div>'+
       '</div>'+
@@ -500,6 +500,11 @@ app.addEventListener('click',function(e){
   else if(act==='qtyMinus')bumpQty(id,-1);
   else if(act==='saveShop')saveShop();
   else if(act==='export')exportData();
+});
+app.addEventListener('keydown',function(e){
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  var el=e.target.closest&&e.target.closest('[role=button]');
+  if(el){e.preventDefault();el.click();}
 });
 app.addEventListener('input',function(e){
   if(e.target && e.target.id==='q'){
