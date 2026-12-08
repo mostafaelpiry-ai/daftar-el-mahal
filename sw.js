@@ -5,7 +5,7 @@
    - مفيش skipWaiting أوتوماتيك، عشان التطبيق يعرض «في تحديث جديد» والزبون يقرر.
    - رسالة SKIP_WAITING من التطبيق بتخلّي النسخة الجديدة تشتغل فورًا. */
 
-var CACHE = 'daftar-v6';
+var CACHE = 'daftar-v7';
 var CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 /* تثبيت: بنحاول نكاش كل ملف، وأي ملف بيفشل مش بيوقف التثبيت */
