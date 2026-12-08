@@ -25,6 +25,7 @@ main{padding:14px;max-width:560px;margin:0 auto}
 .topcard{background:#fff;border-radius:18px;padding:16px;margin:4px 0 6px;border:1px solid #e2ebe5;box-shadow:0 2px 12px rgba(15,81,50,.08)}
 .topcard .lbl{font-size:13px;color:#5b6b62;font-weight:800}
 .topcard .big{font-size:32px;font-weight:900;color:#0f5132;margin:6px 0;line-height:1.15}
+.topcard .big.flex{display:flex;align-items:baseline;gap:6px}
 .topcard .big small{font-size:15px;font-weight:800;color:#5b6b62}
 .topcard .meta{font-size:13px;color:#5b6b62;margin-top:4px}
 .btn{display:block;width:100%;padding:15px;font-size:17px;font-weight:800;background:#0f5132;color:#fff;border:0;border-radius:14px;margin:10px 0;font-family:inherit;cursor:pointer}
@@ -45,6 +46,7 @@ label.fld span{display:block;font-size:13.5px;font-weight:800;color:#3f4f46;marg
 .row .info{flex:1;min-width:0;cursor:pointer}
 .row .nm{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .cd{font-size:12.5px;color:#6b7a72;margin-top:3px;direction:ltr;text-align:right}
+.row .pr{font-size:12.5px;color:#6b7a72;margin-top:3px}
 .badge{font-size:14px;font-weight:900;border-radius:999px;padding:6px 11px;white-space:nowrap}
 .b-owed{background:#fee2e2;color:#b91c1c}
 .b-ok{background:#dcfce7;color:#166534}
@@ -177,9 +179,9 @@ function waPhone(p){
 function reminderText(c){
   var b=bal(c.id), shop=S.shop||'المحل';
   if(b<=0){
-    return 'أهلاً '+c.name+' 👋\nحسابك معانا في '+shop+' متسدد. شكراً ليك 🙏';
+    return 'أهلاً '+c.name+'،\nحسابك معانا في '+shop+' متسدد. شكراً ليك.';
   }
-  return 'أهلاً '+c.name+' 👋\nتذكير بسيط من '+shop+': حسابك عندنا '+fmt(b)+' جنيه.\nلو تحب تراجع الحساب أو تظبطه، أنا موجود.\nشكراً ليك 🙏';
+  return 'أهلاً '+c.name+'،\nتذكير بسيط من '+shop+': حسابك عندنا '+fmt(b)+' جنيه.\nلو تحب تراجع الحساب أو تظبطه، أنا موجود.\nشكراً ليك.';
 }
 var WA_SVG='<svg viewBox="0 0 24 24"><path d="M17.5 14.4c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.6-2.1-.2-.3 0-.5.1-.6.1-.1.3-.4.5-.6.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.1-.7-1.6-.9-2.2-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.7.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 1.8 2.9 4.5 3.9 2.2.9 2.7.7 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3Z"/><path d="M12 3.5a8.5 8.5 0 0 0-7.2 13l-1.3 4 4.2-1.3A8.5 8.5 0 1 0 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 
@@ -211,7 +213,7 @@ function custRows(){
 function customersView(){
   return '<div class="topcard">'+
       '<div class="lbl">إجمالي اللي ليك عند الزباين</div>'+
-      '<div class="big"><span dir="ltr">'+fmt(totalOwed())+'</span> <small>ج.م</small></div>'+
+      '<div class="big flex"><span dir="ltr">'+fmt(totalOwed())+'</span> <small>ج.م</small></div>'+
       '<div class="meta">'+S.customers.length+' زبون · '+S.items.length+' صنف في المخزن</div>'+
     '</div>'+
     '<button class="btn" data-act="newCustomer">+ زبون جديد</button>'+
@@ -288,7 +290,7 @@ function stockView(){
     return '<div class="row">'+
       '<div class="info" data-act="editItem" data-id="'+it.id+'">'+
         '<div class="nm">'+esc(it.name)+'</div>'+
-        '<div class="cd">'+fmt(it.price)+' ج.م</div>'+
+        '<div class="pr">'+fmt(it.price)+' ج.م</div>'+
       '</div>'+
       '<div class="qty">'+
         '<button data-act="qtyMinus" data-id="'+it.id+'" aria-label="ناقص">−</button>'+
