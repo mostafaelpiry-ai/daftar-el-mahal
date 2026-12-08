@@ -55,6 +55,9 @@ label.fld span{display:block;font-size:13.5px;font-weight:800;color:#3f4f46;marg
 .qty{display:flex;align-items:center;gap:6px;direction:ltr}
 .qty button{width:38px;height:38px;border-radius:12px;border:1px solid #d9e2dc;background:#f6f9f7;color:#0f5132;font-size:20px;font-weight:800;line-height:1;font-family:inherit;cursor:pointer}
 .qty b{min-width:34px;text-align:center;font-size:16px}
+.thumb{width:44px;height:44px;flex:0 0 44px;border-radius:11px;object-fit:cover;background:#eef2ef;border:1px solid #e2ebe5}
+.thumb.big{width:96px;height:96px;border-radius:14px}
+.thumbrow{display:flex;align-items:center;gap:10px;margin-top:12px}
 .lq{width:78px;flex:0 0 78px;padding:8px 6px;font-size:15px;font-weight:800;text-align:center;border:2px solid #d9e2dc;border-radius:10px;background:#fff;color:#12211a;font-family:inherit}
 .hrow{display:flex;align-items:center;gap:8px;padding:11px 2px;border-bottom:1px solid #eef2ef;font-size:14px}
 .hrow:last-child{border-bottom:0}
@@ -156,6 +159,50 @@ label.fld span{display:block;font-size:13.5px;font-weight:800;color:#3f4f46;marg
 .st .r .a.debt{color:#b91c1c}
 .st .r .a.pay{color:#166534}
 .runbar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#5b6b62;font-weight:900;margin:8px 2px}
+
+/* ===== المرحلة 5: الوضع الليلي وحجم الخط ===== */
+body.dark{background:#0c1411;color:#e6eee9}
+body.dark header.app{background:#14603c}
+body.dark .card,body.dark .topcard,body.dark .row,body.dark .line,body.dark .pick,body.dark .tabs,body.dark #modal .sheet{background:#16211c;color:#e6eee9;border-color:#24332b}
+body.dark .topcard .big{color:#7fe3aa}
+body.dark .topcard .lbl,body.dark .topcard .meta,body.dark .kv .k,body.dark .note,body.dark .empty,
+body.dark .hrow .d,body.dark .row .pr,body.dark .row .cd,body.dark .line .ln span,body.dark #modal p{color:#9db3a6}
+body.dark .kv,body.dark .hrow{border-bottom-color:#22302a}
+body.dark .tabs{border-top-color:#22302a}
+body.dark .tabs button{color:#8ea79a}
+body.dark .tabs button.on{color:#7fe3aa}
+body.dark input,body.dark textarea,body.dark .tplbox,body.dark .lq,body.dark .qty button{background:#101a15;color:#e6eee9;border-color:#2a3a32}
+body.dark .btn{background:#1d7a4f}
+body.dark .btn.grey{background:#22302a;color:#e6eee9;border-color:#22302a}
+body.dark .btn.ghost{background:#16211c;color:#7fe3aa;border-color:#2a7d55}
+body.dark .btn.red{background:#16211c;color:#ff9b9b;border-color:#5b2a2a}
+body.dark .banner{background:#2a1d10;border-color:#5b3a13;color:#f0c48a}
+body.dark .chip.ok{background:#123524;color:#7fe3aa}
+body.dark .chip.warn{background:#3a2a08;color:#f3c76a}
+body.dark .badge.low,body.dark .b-owed{background:#3a1d1d;color:#ff9b9b}
+body.dark .b-ok{background:#123524;color:#7fe3aa}
+body.dark .pick.on{border-color:#2a7d55;background:#132a20}
+body.dark .seg button{background:#16211c;color:#cfdcd4;border-color:#24332b}
+body.dark .seg button.on{background:#1d7a4f;color:#fff}
+body.dark #toast{background:#050a08}
+body.dark .thumb{background:#101a15;border-color:#22302a}
+body.dark .hrow .x{color:#7d9187}
+
+body.fs2{font-size:17px}
+body.fs2 .row .nm{font-size:17.5px}
+body.fs2 .kv,body.fs2 .hrow,body.fs2 .note{font-size:15px}
+body.fs2 .btn{font-size:18px}
+body.fs2 .topcard .big{font-size:36px}
+body.fs2 .tabs button{font-size:13px}
+body.fs2 label.fld span{font-size:15px}
+body.fs3{font-size:18px}
+body.fs3 .row .nm{font-size:19px}
+body.fs3 .kv,body.fs3 .hrow,body.fs3 .note{font-size:16.5px}
+body.fs3 .btn{font-size:19px}
+body.fs3 .topcard .big{font-size:40px}
+body.fs3 .tabs button{font-size:14px}
+body.fs3 label.fld span{font-size:16px}
+body.fs3 .hrow .d{font-size:14px;flex:0 0 86px}
 </style>
 </head>
 <body>
@@ -206,6 +253,7 @@ label.fld span{display:block;font-size:13.5px;font-weight:800;color:#3f4f46;marg
   <div class="ls" id="lockSub"></div>
   <div class="dots" id="lockDots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
   <div class="pad" id="lockPad"></div>
+  <button id="lockBio" class="btn hidden" style="margin-top:16px;min-width:220px">👆 افتح بالبصمة</button>
   <button class="cancel hidden" id="lockCancel">إلغاء</button>
 </div>
 
@@ -223,9 +271,10 @@ var LS_V1_BACKUP='daftar-el-mahal-v1-backup';   /* نسخة خام من بيان
 var LS_FALLBACK='daftar-el-mahal-v2';           /* بديل لو المتصفح رفض IndexedDB */
 var LS_V2_BACKUP='daftar-el-mahal-v2-backup';   /* نسخة كاملة من بيانات v2 قبل الترقية لـ v3 */
 var LS_V3_BACKUP='daftar-el-mahal-v3-backup';
-var LS_V4_BACKUP='daftar-el-mahal-v4-backup';   /* نسخة كاملة من بيانات v4 قبل الترقية لـ v5 */   /* نسخة كاملة من بيانات v3 قبل الترقية لـ v4 */
+var LS_V4_BACKUP='daftar-el-mahal-v4-backup';
+var LS_V5_BACKUP='daftar-el-mahal-v5-backup';   /* نسخة كاملة من بيانات v4 قبل الترقية لـ v5 */   /* نسخة كاملة من بيانات v3 قبل الترقية لـ v4 */
 
-var DB_NAME='daftar-db', DB_VER=3;
+var DB_NAME='daftar-db', DB_VER=4;
 var PAGE_SIZE=60;          /* عدد صفوف الزباين اللي بتتعرض في المرة */
 var UNDO_MS=8000;          /* مدة زرار التراجع */
 var BACKUP_DAYS=7;         /* تذكير النسخة الاحتياطية بعد كام يوم */
@@ -237,15 +286,78 @@ var tabs=document.getElementById('tabs');
 var toastEl=document.getElementById('toast');
 var modalEl=document.getElementById('modal'), modalBody=document.getElementById('modalBody');
 var splash=document.getElementById('splash');
+/* التثبيت على الشاشة الرئيسية */
+var installEvt=null;
+function isStandalone(){
+  return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+}
+function isIOS(){
+  return /iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+}
+function doInstall(){
+  if(installEvt&&installEvt.prompt){
+    installEvt.prompt();
+    var p=installEvt;
+    installEvt=null;
+    p.userChoice.then(function(r){
+      if(r&&r.outcome==='accepted')toast('التطبيق اتثبت على الشاشة ✅');
+      else render();
+    }).catch(function(){render();});
+    return;
+  }
+  if(isIOS()){
+    modal('ثبّت التطبيق على الآيفون',
+      'من سفاري: دوس على زرار <b>المشاركة</b> (المربع اللي فيه سهم لفوق) تحت في النص،<br>'+
+      'وبعدين اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ثم <b>«إضافة»</b>.<br><br>'+
+      'كده الدفتر هيبقى أيقونة على الشاشة ويفتح لوحده من غير شريط المتصفح.',
+      [{label:'تمام',fn:function(){}}]);
+    return;
+  }
+  modal('تثبيت التطبيق',
+    'من قائمة المتصفح (النقط التلاتة فوق) اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.<br><br>'+
+    'لو الخيار مش موجود، يبقى المتصفح لسه مش شايف إن التطبيق قابل للتثبيت — افتح التطبيق مرة تانية من نفس اللينك وجرب.',
+    [{label:'تمام',fn:function(){}}]);
+}
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();
+  installEvt=e;
+  var b=document.getElementById('btnInstall');
+  if(b)b.textContent='ثبّت التطبيق على الشاشة';
+});
+window.addEventListener('appinstalled',function(){
+  installEvt=null;
+  toast('التطبيق اتثبت على الشاشة ✅');
+});
 
 /* الحالة في الذاكرة — بتتحمّل مرة واحدة من التخزين */
-var S={shop:'المحل',customers:[],entries:[],items:[],sales:[],expenses:[],meta:{}};
+var S={shop:'المحل',customers:[],entries:[],items:[],sales:[],expenses:[],drawer:[],meta:{}};
 var view={name:'customers',id:null,q:'',limit:PAGE_SIZE,age:'all',sort:'amt',expCat:'أخرى',month:''};
 var run={list:[],i:0,tone:'soft'};   /* شاشة تذكير المتأخرين */
 var storageMode='idb';   /* 'idb' أو 'local' */
 var db=null;
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+/* المظهر: وضع ليلي + حجم خط — بيتحفظ في الإعدادات وبيتطبق على طول */
+function uiState(){
+  var u=S.meta&&S.meta.ui;
+  if(!u||typeof u!=='object')u={};
+  return {dark:!!u.dark,fs:(u.fs===2||u.fs===3)?u.fs:1};
+}
+function applyUi(){
+  var u=uiState();
+  document.body.classList.toggle('dark',u.dark);
+  document.body.classList.remove('fs2','fs3');
+  if(u.fs===2)document.body.classList.add('fs2');
+  if(u.fs===3)document.body.classList.add('fs3');
+}
+function setUi(k,v){
+  var u=uiState();
+  u[k]=v;
+  S.meta.ui=u;
+  putMeta('ui',u);
+  applyUi();
+  render();
+}
 function esc(s){
   return String(s==null?'':s).replace(/[&<>"']/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
@@ -371,6 +483,7 @@ function openDB(){
       if(!d.objectStoreNames.contains('items'))d.createObjectStore('items',{keyPath:'id'});
       if(!d.objectStoreNames.contains('sales'))d.createObjectStore('sales',{keyPath:'id'});
       if(!d.objectStoreNames.contains('expenses'))d.createObjectStore('expenses',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('drawer'))d.createObjectStore('drawer',{keyPath:'id'});
       if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'k'});
     };
     req.onsuccess=function(){resolve(req.result);};
@@ -422,7 +535,7 @@ function dbAll(name){
 function persistLocal(){
   try{
     localStorage.setItem(LS_FALLBACK,JSON.stringify({
-      version:5,shop:S.shop,customers:S.customers,entries:S.entries,items:S.items,sales:S.sales,expenses:S.expenses,meta:S.meta
+      version:6,shop:S.shop,customers:S.customers,entries:S.entries,items:S.items,sales:S.sales,expenses:S.expenses,drawer:S.drawer,meta:S.meta
     }));
     return Promise.resolve(true);
   }catch(e){
@@ -481,6 +594,10 @@ function delExpenseRec(id){
   if(storageMode==='idb')return dbDel('expenses',id).catch(saveFail);
   return persistLocal();
 }
+function putDrawer(x){
+  if(storageMode==='idb')return dbPut('drawer',x).catch(saveFail);
+  return persistLocal();
+}
 
 /* ============================================================
    3) الترقية الآمنة من v1 لـ v2
@@ -536,16 +653,18 @@ function writeAll(data){
   S.items=data.items||[];
   S.sales=data.sales||[];
   S.expenses=data.expenses||[];
+  S.drawer=data.drawer||[];
   if(storageMode!=='idb'){
     return Promise.all([putMeta('shop',S.shop)]).then(persistLocal);
   }
-  return Promise.all([dbClear('customers'),dbClear('entries'),dbClear('items'),dbClear('sales'),dbClear('expenses')]).then(function(){
+  return Promise.all([dbClear('customers'),dbClear('entries'),dbClear('items'),dbClear('sales'),dbClear('expenses'),dbClear('drawer')]).then(function(){
     return Promise.all(
       S.customers.map(function(c){return dbPut('customers',c);})
       .concat(S.entries.map(function(e){return dbPut('entries',e);}))
       .concat(S.items.map(function(it){return dbPut('items',it);}))
       .concat(S.sales.map(function(sl){return dbPut('sales',sl);}))
       .concat(S.expenses.map(function(x){return dbPut('expenses',x);}))
+      .concat(S.drawer.map(function(x){return dbPut('drawer',x);}))
     );
   }).then(function(){return dbPut('meta',{k:'shop',v:S.shop});});
 }
@@ -671,6 +790,22 @@ function migrateToV5(){
     });
 }
 
+/* ترقية v5 → v6: نسخة كاملة الأول، وبعدين مكان حساب الدرج */
+function migrateToV6(){
+  if(S.meta&&S.meta.migratedToV6)return Promise.resolve({migrated:false});
+  var snapshot={
+    app:'دفتر المحل',version:5,exportedAt:new Date().toISOString(),
+    shop:S.shop,customers:S.customers,entries:S.entries,items:S.items,sales:S.sales,expenses:S.expenses
+  };
+  var raw=JSON.stringify(snapshot);
+  try{localStorage.setItem(LS_V5_BACKUP,raw);}catch(e){}
+  if(!Array.isArray(S.drawer))S.drawer=[];
+  return dbPut('meta',{k:'v5BackupRaw',v:raw})
+    .then(function(){return putMeta('migratedToV6',true);})
+    .then(function(){return putMeta('v5BackupAt',Date.now());})
+    .then(function(){return {migrated:true,counts:{customers:S.customers.length,expenses:S.expenses.length}};});
+}
+
 /* ============================================================
    4) تحميل البيانات والفهارس
    ============================================================ */
@@ -688,19 +823,21 @@ function loadAll(){
         S.items=Array.isArray(d.items)?d.items:[];
         S.sales=Array.isArray(d.sales)?d.sales:[];
         S.expenses=Array.isArray(d.expenses)?d.expenses:[];
+        S.drawer=Array.isArray(d.drawer)?d.drawer:[];
         S.meta=d.meta||{};
       }catch(e){}
     }
     return Promise.resolve();
   }
-  return Promise.all([dbAll('customers'),dbAll('entries'),dbAll('items'),dbAll('sales'),dbAll('expenses'),dbAll('meta')]).then(function(r){
+  return Promise.all([dbAll('customers'),dbAll('entries'),dbAll('items'),dbAll('sales'),dbAll('expenses'),dbAll('drawer'),dbAll('meta')]).then(function(r){
     S.customers=r[0]||[];
     S.entries=r[1]||[];
     S.items=r[2]||[];
     S.sales=r[3]||[];
     S.expenses=r[4]||[];
+    S.drawer=r[5]||[];
     S.meta={};
-    (r[5]||[]).forEach(function(m){if(m&&m.k)S.meta[m.k]=m.v;});
+    (r[6]||[]).forEach(function(m){if(m&&m.k)S.meta[m.k]=m.v;});
     S.shop=S.meta.shop||'المحل';
   });
 }
@@ -1190,6 +1327,7 @@ function stockView(){
     var isLow=Number(it.minQty)>0&&Number(it.qty)<=Number(it.minQty);
     return '<div class="row">'+
       '<div class="info" role="button" tabindex="0" aria-label="تعديل '+esc(it.name)+'" data-act="editItem" data-id="'+esc(it.id)+'">'+
+        (it.img?'<img class="thumb" src="'+esc(it.img)+'" alt="">':'')+
         '<div class="nm">'+esc(it.name)+(isLow?' <span class="badge low">ناقص</span>':'')+'</div>'+
         '<div class="pr">'+fmtMoney(it.price)+' ج.م'+
           (Number(it.cost)>0?' · تكلفة '+fmtMoney(it.cost):'')+
@@ -1204,9 +1342,20 @@ function stockView(){
   }).join('');
   return html+(rows||'<div class="empty">مفيش أصناف لسه.<br>اضغط «صنف» وابدأ تكتب اللي عندك.</div>');
 }
+var pendingImg=null, pendingImgId=null;
 function itemForm(id){
   var it=id?item(id):null;
+  if(pendingImgId!==(id||'new')){pendingImg=null;pendingImgId=id||'new';}
+  var img=(pendingImg!==null)?pendingImg:(it&&it.img?it.img:'');
   return '<div class="card">'+
+      '<div class="thumbrow">'+
+        (img?'<img class="thumb big" id="iImgPrev" src="'+esc(img)+'" alt="">':'<img class="thumb big" id="iImgPrev" src="" alt="" style="display:none">')+
+        '<div style="flex:1">'+
+          '<label class="btn grey sm" style="display:inline-block;text-align:center">📷 صورة الصنف<input type="file" id="iImg" accept="image/*" hidden></label>'+
+          (img?'<button class="btn ghost sm" style="margin-right:8px" data-act="dropImg">امسح الصورة</button>':'')+
+        '</div>'+
+      '</div>'+
+      '<div class="note" style="margin-top:6px">الصورة بتتصغّر على الموبايل قبل ما تتخزن، عشان تفتكر الصنف بسرعة.</div>'+
       '<label class="fld"><span>اسم الصنف</span><input type="text" id="iName" value="'+esc(it?it.name:'')+'" placeholder="مثال: كوباية سيراميك"></label>'+
       '<label class="fld"><span>الكمية في المخزن</span><input type="text" id="iQty" inputmode="decimal" dir="ltr" style="text-align:right" value="'+(it?esc(fmtQty(it.qty)):'0')+'" placeholder="0"></label>'+
       '<label class="fld"><span>سعر البيع (جنيه)</span><input type="text" id="iPrice" inputmode="decimal" dir="ltr" style="text-align:right" value="'+(it?piToInput(it.price):'0')+'"></label>'+
@@ -1262,6 +1411,7 @@ function saleItemsHtml(){
     var n=draftQty(it.id), stock=Number(it.qty)||0;
     return '<div class="line">'+
       '<div class="ln" role="button" tabindex="0" aria-label="ضيف '+esc(it.name)+'" data-act="salePlus" data-id="'+esc(it.id)+'">'+
+        (it.img?'<img class="thumb" src="'+esc(it.img)+'" alt="">':'')+
         '<b>'+esc(it.name)+'</b>'+
         '<span>'+fmtMoney(it.price)+' ج.م · متاح '+esc(fmtQty(stock))+'</span>'+
       '</div>'+
@@ -1296,6 +1446,7 @@ function saleView(){
       }).join('')+'</div>';
   }
   html+='<input type="search" id="sq" placeholder="دوّر على صنف" value="'+esc(draft.q)+'" autocomplete="off">'+
+    '<button class="btn grey sm" style="width:100%;margin-top:8px" data-act="quickItem">+ صنف جديد من غير ما تخرج</button>'+
     '<div id="saleList" style="margin-top:8px">'+saleItemsHtml()+'</div>';
   html+='<div class="seg">'+
     '<button data-act="saleMode" data-id="cash" class="'+(draft.mode==='cash'?'on':'')+'">كاش</button>'+
@@ -1312,6 +1463,36 @@ function saleView(){
   html+='<div class="totalbar"><div class="tt" id="sTot">الإجمالي <span dir="ltr">'+fmtMoney(tot)+'</span> ج.م</div>'+
     '<button class="btn" data-act="saveSale">تم البيع</button></div>';
   return html;
+}
+
+/* صنف سريع: نفس فورم الصنف بس بيحفظ ويرجعك للسلة */
+function quickItemForm(){
+  return '<div class="topcard" style="margin-bottom:0"><div class="lbl">صنف سريع</div>'+
+      '<div class="meta">اتضاف في المخزن على طول، والسلة اللي في شاشة البيع زي ما هي.</div></div>'+
+    '<div class="card">'+
+      '<label class="fld"><span>اسم الصنف</span><input type="text" id="qName" placeholder="مثال: كوباية سيراميك" autocomplete="off"></label>'+
+      '<label class="fld"><span>سعر البيع (جنيه)</span><input type="text" id="qPrice" inputmode="decimal" dir="ltr" style="text-align:right" placeholder="0"></label>'+
+      '<label class="fld"><span>الكمية اللي عندك (اختياري)</span><input type="text" id="qQty" inputmode="decimal" dir="ltr" style="text-align:right" placeholder="0"></label>'+
+      '<label class="fld"><span>سعر التكلفة (جنيه) — اختياري</span><input type="text" id="qCost" inputmode="decimal" dir="ltr" style="text-align:right" placeholder="0"></label>'+
+    '</div>'+
+    '<button class="btn" data-act="saveQuickItem">حفظ وإضافة للسلة</button>'+
+    '<button class="btn ghost" data-act="backToSale">رجوع للسلة</button>';
+}
+function saveQuickItem(){
+  var nEl=document.getElementById('qName');
+  var name=normalizeDigits(nEl.value||'').trim();
+  var price=Math.max(0,toPiasters(document.getElementById('qPrice').value||''));
+  var qty=q3(Math.max(0,toNum((document.getElementById('qQty')||{}).value||'')));
+  var cost=Math.max(0,toPiasters((document.getElementById('qCost')||{}).value||''));
+  if(!name){toast('اكتب اسم الصنف');nEl.focus();return;}
+  if(!(price>0)){toast('اكتب سعر البيع');return;}
+  var it={id:uid(),name:name,qty:qty,price:price,cost:cost,minQty:0,img:'',createdAt:Date.now(),updatedAt:Date.now()};
+  S.items.push(it);
+  putItem(it);
+  if(!draft)draftNew();
+  draft.qty[it.id]=1;
+  toast('الصنف اتضاف للسلة');
+  go('sale');
 }
 
 function pickCustView(){
@@ -1421,7 +1602,29 @@ function backupView(){
   var last=Number(S.meta.lastBackupAt)||0;
   var since=Number(S.meta.entriesSinceBackup)||0;
   var pinOn=!!S.meta.pinHash;
+  var ui=uiState();
   var html='';
+  html+='<div class="card">'+
+      '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">المظهر</div>'+
+      '<div class="note" style="margin:0 0 8px">الوضع الليلي بيريّح العين بالليل، وحجم الخط بيكبّر الكلام في كل الشاشات.</div>'+
+      '<div class="seg" style="margin-bottom:8px">'+
+        '<button data-act="uiDark" data-id="0" class="'+(ui.dark?'':'on')+'">☀️ فاتح</button>'+
+        '<button data-act="uiDark" data-id="1" class="'+(ui.dark?'on':'')+'">🌙 ليلي</button>'+
+      '</div>'+
+      '<div class="seg">'+
+        '<button data-act="uiFs" data-id="1" class="'+(ui.fs===1?'on':'')+'">خط عادي</button>'+
+        '<button data-act="uiFs" data-id="2" class="'+(ui.fs===2?'on':'')+'">كبير</button>'+
+        '<button data-act="uiFs" data-id="3" class="'+(ui.fs===3?'on':'')+'">أكبر</button>'+
+      '</div>'+
+    '</div>';
+
+  if(!isStandalone()){
+    html+='<div class="card">'+
+        '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">التطبيق على شاشة الموبايل</div>'+
+        '<div class="note" style="margin:0 0 8px">لو ثبّت الدفتر على الشاشة، بيفتح بسرعة وبشكل كامل من غير شريط المتصفح، وبيشتغل من غير نت.</div>'+
+        '<button class="btn" id="btnInstall" data-act="install">'+(isIOS()?'إزاي أثبّته على الآيفون':'ثبّت التطبيق على الشاشة')+'</button>'+
+      '</div>';
+  }
 
   html+='<div class="card">'+
       '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">قوالب رسالة الواتساب</div>'+
@@ -1467,12 +1670,23 @@ function backupView(){
   html+='<div class="card">'+
       '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">قفل التطبيق</div>'+
       '<div class="kv"><span class="k">قفل بـ PIN</span><span class="v">'+(pinOn?'شغال ✅':'مقفول')+'</span></div>'+
+      '<div class="kv"><span class="k">فتح بالبصمة</span><span class="v">'+(bioOn()?'شغال ✅':'مقفول')+'</span></div>'+
       (pinOn
         ? '<button class="btn grey" style="margin-top:12px" data-act="lockNow">اقفل التطبيق دلوقتي</button>'+
-          '<button class="btn ghost" data-act="pinChange">تغيير الـ PIN</button>'+
-          '<button class="btn red" data-act="pinRemove">إلغاء القفل</button>'
-        : '<button class="btn" style="margin-top:12px" data-act="pinSet">شغّل قفل بـ PIN (4 أرقام)</button>'+
-          '<div class="note" style="margin-top:8px">القفل بيمنع أي حد يفتح الدفتر من غير الرقم. مش بيشفّر البيانات نفسها.</div>')+
+          '<button class="btn ghost" data-act="pinChange">تغيير الـ PIN</button>'
+        : '<button class="btn" style="margin-top:12px" data-act="pinSet">شغّل قفل بـ PIN (4 أرقام)</button>')+
+      (bioOn()
+        ? '<button class="btn red" data-act="bioRemove">إلغاء البصمة</button>'
+        : '<button class="btn ghost" data-act="bioEnroll">👆 شغّل الفتح بالبصمة</button>')+
+      (pinOn||bioOn()
+        ? '<button class="btn red" data-act="pinRemove">إلغاء القفل بالكامل</button>'
+        : '')+
+      '<div class="note" style="margin-top:8px">'+
+        (pinOn||bioOn()
+          ? 'القفل بيمنع أي حد يفتح الدفتر من غير الرقم أو البصمة. مش بيشفّر البيانات نفسها.'
+          : 'القفل اختياري — تقدر تفتح التطبيق بالبصمة أو بـ 4 أرقام أو تسيبه من غير قفل خالص.')+
+        (bioOn()?'':'<br>البصمة بتشتغل لو موبايلك فيه قفل شاشة ومتصفحك بيدعمها؛ لو مش متاحة، الـ PIN بيفضل شغال.')+
+      '</div>'+
     '</div>';
 
   html+='<div class="card"><div style="font-size:13.5px;font-weight:900;margin-bottom:6px">البيانات فين؟</div>'+
@@ -1527,6 +1741,99 @@ function todayStats(){
     cash:cash, exp:exp, net:cash-exp
   };
 }
+/* تقفيل الشهر: أي شهر مقفول ميتعدلش فيه */
+function monthOf(ds){return String(ds||'').slice(0,7);}
+function monthClosed(ds){
+  var m=monthOf(ds);
+  return !!(m&&S.meta&&S.meta.closed&&S.meta.closed[m]);
+}
+function monthLockToast(){toast('الشهر ده مقفول — افتحه من «تقارير الشهر» الأول');}
+function closeMonth(m){
+  if(!m)return;
+  if(m===thisMonth()){toast('الشهر الحالي لسه شغال — اقفله بعد ما يخلص');return;}
+  var sales=[],exps=[];
+  for(var i=0;i<S.sales.length;i++)if(inMonth(S.sales[i].date,m))sales.push(S.sales[i]);
+  for(var j=0;j<S.expenses.length;j++)if(inMonth(S.expenses[j].date,m))exps.push(S.expenses[j]);
+  var sum={at:Date.now(),sales:sales.length,total:sumOf(sales,'total'),profit:sumOf(sales,'profit'),exp:sumOf(exps,'amount')};
+  sum.net=sum.profit-sum.exp;
+  modal('تقفيل شهر '+monthLabel(m),
+    'هيتقفل الشهر ده ومش هتقدر تعدّل أو تمسح أي حركة أو مصروف أو بيعة فيه من التطبيق.<br><br>'+
+    'مبيعات الشهر: '+fmtMoney(sum.total)+' ج.م · الربح: '+fmtMoney(sum.profit)+' ج.م · المصروفات: '+fmtMoney(sum.exp)+' ج.م'+
+    '<br><br>تقدر تفتحه تاني في أي وقت من نفس الشاشة.',
+    [{label:'اقفل الشهر',fn:function(){
+        var c=S.meta.closed||{};
+        c[m]=sum;
+        S.meta.closed=c;
+        putMeta('closed',c);
+        toast('شهر '+monthLabel(m)+' اتقفل');
+        render();
+      }},
+     {label:'إلغاء',style:'ghost',fn:function(){}}]);
+}
+function openMonth(m){
+  modal('فتح شهر '+monthLabel(m)+' تاني','لو فتحت الشهر هيرجع يتعدل فيه عادي. متأكد؟',[
+    {label:'افتحه',style:'grey',fn:function(){
+      var c=S.meta.closed||{};
+      delete c[m];
+      S.meta.closed=c;
+      putMeta('closed',c);
+      toast('شهر '+monthLabel(m)+' اتفتح');
+      render();
+    }},
+    {label:'إلغاء',style:'ghost',fn:function(){}}]);
+}
+
+/* حساب الدرج: الكاش اللي عدّيته في الدرج مقابل المتوقع */
+function drawerToday(){
+  for(var i=0;i<S.drawer.length;i++)if(S.drawer[i].date===today())return S.drawer[i];
+  return null;
+}
+function drawerView(){
+  var st=todayStats();
+  var expect=st.net;
+  var rec=drawerToday();
+  var html='<div class="topcard"><div class="lbl">المتوقع في الدرج النهارده</div>'+
+      '<div class="big">'+fmtMoney(expect)+' ج.م</div>'+
+      '<div class="meta">كاش داخل '+fmtMoney(st.cash)+' − مصروفات '+fmtMoney(st.exp)+'</div></div>';
+  html+='<div class="card">'+
+      '<label class="fld" style="margin:0"><span>الكاش اللي عدّيته في الدرج (جنيه)</span>'+
+        '<input type="text" id="dCount" inputmode="decimal" dir="ltr" style="text-align:right;font-size:22px;font-weight:900" value="'+(rec?esc(piToInput(rec.counted)):'')+'" placeholder="0"></label>'+
+      '<div class="kv" style="margin-top:8px"><span class="k">الفرق</span><span class="v" id="dDiff">—</span></div>'+
+      '<label class="fld"><span>ملاحظة (اختياري)</span><input type="text" id="dNote" autocomplete="off" value="'+(rec?esc(rec.note||''):'')+'" placeholder="مثلاً: 20 جنيه فكة"></label>'+
+    '</div>'+
+    '<button class="btn" data-act="saveDrawer">حفظ حساب الدرج</button>';
+  var list=S.drawer.slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date));}).slice(0,14);
+  if(list.length){
+    html+='<div class="card"><div style="font-size:13.5px;font-weight:900;margin-bottom:4px">آخر الأيام</div>'+
+      list.map(function(r){
+        return '<div class="hrow"><div class="d">'+dstr(r.date)+'</div>'+
+          '<div class="t">'+fmtMoney(r.counted)+' من '+fmtMoney(r.expected)+'</div>'+
+          '<div class="amt '+(Math.round(r.diff)===0?'pay':'debt')+'">'+(Math.round(r.diff)===0?'مظبوط':((r.diff<0?'ناقص ':'زيادة ')+fmtMoney(Math.abs(r.diff))))+'</div></div>';
+      }).join('')+'</div>';
+  }
+  html+='<div class="note">الفرق = الكاش اللي عدّيته − المتوقع. لو الفرق بالسالب يبقى فيه نقص، ولو بالموجب يبقى فيه زيادة.</div>';
+  return html;
+}
+function saveDrawer(){
+  var el=document.getElementById('dCount');
+  var counted=toPiasters(el?el.value:'');
+  if(!(counted>=0)||!el||String(el.value).trim()===''){toast('اكتب الكاش اللي عدّيته');if(el)el.focus();return;}
+  var st=todayStats();
+  var expect=st.net;
+  var noteEl=document.getElementById('dNote');
+  var old=drawerToday();
+  var rec={id:old?old.id:uid(),date:today(),counted:counted,expected:expect,diff:counted-expect,
+    note:(noteEl&&noteEl.value?String(noteEl.value).trim():''),createdAt:old?old.createdAt:Date.now(),updatedAt:Date.now()};
+  if(old){
+    for(var i=0;i<S.drawer.length;i++)if(S.drawer[i].id===old.id)S.drawer[i]=rec;
+  }else{
+    S.drawer.push(rec);
+  }
+  putDrawer(rec);
+  toast('حساب الدرج اتحفظ');
+  go('today');
+}
+
 function kvRow(k,v){return '<div class="kv"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>';}
 
 function todayView(){
@@ -1549,6 +1856,8 @@ function todayView(){
       '<button class="btn" data-act="newExpense">+ مصروف</button>'+
       '<button class="btn grey" data-act="openReports">تقارير الشهر</button>'+
     '</div>';
+  var drec=drawerToday();
+  html+='<button class="btn '+(drec?'grey':'ghost')+'" data-act="openDrawer">'+(drec?('حساب الدرج: عدّيت '+fmtMoney(drec.counted)+' ج.م'):'حساب الدرج آخر اليوم')+'</button>';
   if(ex.length){
     html+='<div class="card"><div style="font-size:13.5px;font-weight:900;margin-bottom:4px">مصروفات النهارده ('+ex.length+')</div>'+
       ex.map(function(x){
@@ -1590,6 +1899,7 @@ function saveExpense(){
   if(!(amt>0)){toast('اكتب مبلغ المصروف');if(a)a.focus();return;}
   var dEl=document.getElementById('xDate');
   var dt=(dEl&&dEl.value)?dEl.value:today();
+  if(monthClosed(dt)){monthLockToast();return;}
   var nEl=document.getElementById('xNote');
   var x={id:uid(),date:dt,cat:view.expCat||'أخرى',amount:amt,
     note:(nEl&&nEl.value?String(nEl.value).trim():''),createdAt:Date.now(),updatedAt:Date.now()};
@@ -1603,6 +1913,7 @@ function delExpense(id){
   var x=null;
   for(var i=0;i<S.expenses.length;i++)if(S.expenses[i].id===id)x=S.expenses[i];
   if(!x)return;
+  if(monthClosed(x.date)){monthLockToast();return;}
   modal('مسح المصروف','هيتشال من حساب النهارده والشهر. تقدر ترجعه بـ«تراجع» لمدة 8 ثواني.',[
     {label:'امسح',style:'grey',fn:function(){
       S.expenses=S.expenses.filter(function(y){return y.id!==id;});
@@ -1657,6 +1968,14 @@ function reportsView(){
   html+='<div class="topcard"><div class="lbl">شهر '+monthLabel(m)+'</div>'+
       '<div class="big"'+(net<0?' style="color:#b42318"':'')+'>'+fmtMoney(net)+' ج.م</div>'+
       '<div class="meta">صافي الشهر = الربح − المصروفات</div></div>';
+  var closedNow=!!(S.meta.closed&&S.meta.closed[m]);
+  html+='<div class="card"><div style="font-size:13.5px;font-weight:900;margin-bottom:4px">تقفيل الشهر</div>'+
+      (closedNow
+        ? '<div class="note">الشهر ده <b>مقفول</b> — أي تعديل أو مسح في حركاته أو مصروفاته أو مبيعاته ممنوع.</div>'+
+          '<button class="btn ghost" data-act="openMonth" data-id="'+esc(m)+'">افتح الشهر تاني</button>'
+        : '<div class="note">لو قفلت الشهر، مفيش تعديل ولا مسح في حساباته، وأرقامه بتتحفظ كأرشيف.</div>'+
+          '<button class="btn grey" data-act="closeMonth" data-id="'+esc(m)+'">اقفل شهر '+monthLabel(m)+'</button>')+
+    '</div>';
   html+='<div class="card">'+
       kvRow('مبيعات الشهر ('+sales.length+' بيعة)',fmtMoney(salesTotal)+' ج.م')+
       kvRow('الربح',fmtMoney(profit)+' ج.م')+
@@ -1813,6 +2132,8 @@ function setHeader(){
   else if(v.name==='promise'){title='وعد بالسداد';}
   else if(v.name==='reminderRun'){title='تذكير المتأخرين';sub=((run.i||0)+1)+' من '+((run.list||[]).length);}
   else if(v.name==='statement'){title='كشف حساب';}
+  else if(v.name==='drawer'){title='حساب الدرج';sub=dstr(today());}
+  else if(v.name==='quickItem'){title='صنف سريع';sub='من غير ما تسيب شاشة البيع';}
   else if(v.name==='sale'){title='بيع جديد';sub=(draft&&draftTotal()>0)?('الإجمالي '+fmtMoney(draftTotal())+' ج.م'):'اختار الأصناف';}
   else if(v.name==='pickCust'){title='اختار زبون';}
   else if(v.name==='saleDone'){title='تم البيع';}
@@ -1828,7 +2149,7 @@ function setHeader(){
   var tab=(v.name==='today'||v.name==='reports'||v.name==='expenses'||v.name==='expense')?'today'
     :(v.name==='stock'||v.name==='newItem'||v.name==='editItem')?'stock'
     :(v.name==='backup'?'backup'
-    :((v.name==='sale'||v.name==='pickCust'||v.name==='saleDone'||v.name==='sales'||v.name==='saleDetail')?'sale':'customers'));
+    :((v.name==='drawer'||v.name==='sale'||v.name==='quickItem'||v.name==='pickCust'||v.name==='saleDone'||v.name==='sales'||v.name==='saleDetail')?'sale':'customers'));
   Array.prototype.forEach.call(tabs.querySelectorAll('button'),function(b){
     b.classList.toggle('on',b.getAttribute('data-tab')===tab);
   });
@@ -1852,6 +2173,8 @@ function render(){
   else if(v.name==='reminderRun')html=reminderRunView();
   else if(v.name==='statement')html=statementView(v.id);
   else if(v.name==='sale')html=saleView();
+  else if(v.name==='quickItem')html=quickItemForm();
+  else if(v.name==='drawer')html=drawerView();
   else if(v.name==='pickCust')html=pickCustView();
   else if(v.name==='saleDone')html=saleDoneView(v.id);
   else if(v.name==='sales')html=salesView();
@@ -1922,6 +2245,7 @@ function delCustomer(id){
 function saveEntry(id,type,entryId){
   var amount=toPiasters(document.getElementById('fAmount').value);
   var date=document.getElementById('fDate').value||today();
+  if(monthClosed(date)){monthLockToast();return;}
   var note=(document.getElementById('fNote').value||'').trim();
   if(!(amount>0)){toast('اكتب مبلغ أكبر من صفر');document.getElementById('fAmount').focus();return;}
   var old=entryId?entry(entryId):null;
@@ -1951,6 +2275,7 @@ function saveEntry(id,type,entryId){
 
 function deleteEntryAction(id){
   var e=entry(id);if(!e)return;
+  if(monthClosed(e.date)){monthLockToast();return;}
   if(e.saleId){
     modal('الحركة دي مربوطة ببيعة',
       'قيد الآجل ده اتعمل أوتوماتيك مع فاتورة بيع، ومينفعش يتمسح لوحده عشان حساب الزبون ما يختلفش عن الفاتورة.'+
@@ -2227,15 +2552,18 @@ function saveItem(id){
   if(cost>0&&price>0&&cost>price){
     if(!confirm('سعر التكلفة أكبر من سعر البيع — هيطلع خسارة. تحفظ كده؟'))return;
   }
+  var img=(pendingImg!==null)?pendingImg:((id&&item(id)&&item(id).img)?item(id).img:'');
   if(id){
     var it=item(id);if(!it)return;
-    it.name=name;it.qty=qty;it.price=price;it.cost=cost;it.minQty=minQty;it.updatedAt=Date.now();
+    it.name=name;it.qty=qty;it.price=price;it.cost=cost;it.minQty=minQty;it.img=img;it.updatedAt=Date.now();
     putItem(it);
+    pendingImg=null;
     toast('اتحفظ');go('stock');
   }else{
-    var n={id:uid(),name:name,qty:qty,price:price,cost:cost,minQty:minQty,createdAt:Date.now(),updatedAt:Date.now()};
+    var n={id:uid(),name:name,qty:qty,price:price,cost:cost,minQty:minQty,img:img,createdAt:Date.now(),updatedAt:Date.now()};
     S.items.push(n);
     putItem(n);
+    pendingImg=null;
     toast('الصنف اتضاف');go('stock');
   }
 }
@@ -2409,6 +2737,7 @@ function doSaveSale(lines,total,paid,due,c){
 function delSale(id){
   var sl=sale(id);
   if(!sl)return;
+  if(monthClosed(sl.date)){monthLockToast();return;}
   modal('مسح البيعة','هترجع الأصناف للمخزن ويتشال الآجل اللي عليها. تقدر ترجعها بـ«تراجع» لمدة 8 ثواني.',[
     {label:'امسح',style:'grey',fn:function(){
       var linked=S.entries.filter(function(e){return e.saleId===id;});
@@ -2569,14 +2898,15 @@ function invImage(id){
 function buildBackup(){
   return {
     app:'دفتر المحل',
-    version:5,
+    version:6,
     exportedAt:new Date().toISOString(),
     shop:S.shop,
     customers:S.customers,
     entries:S.entries,
     items:S.items,
     sales:S.sales,
-    expenses:S.expenses
+    expenses:S.expenses,
+    drawer:S.drawer
   };
 }
 function backupFileName(){return 'daftar-backup-'+today()+'.json';}
@@ -2658,9 +2988,11 @@ function validateBackup(d){
       return it;
     }),
     sales:Array.isArray(d.sales)?d.sales:[],
-    expenses:Array.isArray(d.expenses)?d.expenses:[]
+    expenses:Array.isArray(d.expenses)?d.expenses:[],
+    drawer:Array.isArray(d.drawer)?d.drawer:[]
   };
   if(!Array.isArray(data.expenses))data.expenses=[];
+  if(!Array.isArray(data.drawer))data.drawer=[];
   return {ok:true,data:data,isV1:isV1,counts:{customers:data.customers.length,entries:data.entries.length,items:data.items.length,sales:(data.sales||[]).length}};
 }
 
@@ -2778,7 +3110,96 @@ function savePin(code){
   });
 }
 function removePin(){
-  return putMeta('pinSalt','').then(function(){return putMeta('pinHash','');});
+  return putMeta('pinSalt','').then(function(){return putMeta('pinHash','');})
+    .then(function(){return putMeta('bioOn',false);})
+    .then(function(){return putMeta('bioId','');});
+}
+
+/* ---------- البصمة (WebAuthn) — طريقة فتح زيادة، والـ PIN بيفضل بديل ---------- */
+function b64url(buf){
+  var a=new Uint8Array(buf),o='';
+  for(var i=0;i<a.length;i++)o+=String.fromCharCode(a[i]);
+  return btoa(o).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function unb64url(str){
+  var t=String(str||'').replace(/-/g,'+').replace(/_/g,'/');
+  while(t.length%4)t+='=';
+  var bin=atob(t),a=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
+  return a;
+}
+function randBytes(n){
+  var a=new Uint8Array(n);
+  if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);
+  else for(var i=0;i<n;i++)a[i]=Math.floor(Math.random()*256);
+  return a;
+}
+function bioApiOk(){
+  return !!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create&&navigator.credentials.get);
+}
+var bioReady=null;
+function bioCheck(){
+  if(bioReady!==null)return Promise.resolve(bioReady);
+  if(!bioApiOk()||!window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable){
+    bioReady=false;return Promise.resolve(false);
+  }
+  return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(ok){
+    bioReady=!!ok;return bioReady;
+  }).catch(function(){bioReady=false;return false;});
+}
+function bioOn(){return !!(S.meta&&S.meta.bioOn&&S.meta.bioId);}
+function bioEnroll(){
+  bioCheck().then(function(ok){
+    if(!ok){toast('الموبايل أو المتصفح ده مش بيدعم البصمة — استخدم الـ PIN');return;}
+    return navigator.credentials.create({publicKey:{
+      challenge:randBytes(32),
+      rp:{name:'دفتر المحل',id:location.hostname},
+      user:{id:randBytes(16),name:'daftar',displayName:S.shop||'دفتر المحل'},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},
+      timeout:60000,attestation:'none'
+    }}).then(function(cred){
+      if(!cred||!cred.rawId)throw new Error('no cred');
+      var id=b64url(cred.rawId);
+      return putMeta('bioId',id).then(function(){return putMeta('bioOn',true);}).then(function(){
+        toast('البصمة اتفعّلت ✅');
+        render();
+      });
+    });
+  }).catch(function(e){
+    if(e&&(e.name==='NotAllowedError'||e.name==='AbortError'))return;
+    toast('مقدرتش أفعّل البصمة على الجهاز ده');
+  });
+}
+function bioRemove(){
+  return putMeta('bioOn',false).then(function(){return putMeta('bioId','');}).then(function(){
+    toast('البصمة اتلغت');
+    render();
+  });
+}
+function bioUnlock(){
+  if(!bioOn())return;
+  var btn=document.getElementById('lockBio');
+  if(btn)btn.textContent='بصمة… استنى';
+  navigator.credentials.get({publicKey:{
+    challenge:randBytes(32),
+    allowCredentials:[{type:'public-key',id:unb64url(S.meta.bioId)}],
+    userVerification:'required',timeout:60000
+  }}).then(function(a){
+    if(a&&a.id){pinState.fails=0;closeLock();toast('أهلاً بيك 👋');}
+    else if(btn)btn.textContent='👆 افتح بالبصمة';
+  }).catch(function(){
+    if(btn)btn.textContent='👆 افتح بالبصمة';
+  });
+}
+function refreshLockBio(){
+  var btn=document.getElementById('lockBio');
+  if(!btn)return;
+  if(pinState.mode!=='unlock'||!bioOn()){btn.classList.add('hidden');return;}
+  bioCheck().then(function(ok){
+    btn.classList.toggle('hidden',!ok);
+    btn.textContent='👆 افتح بالبصمة';
+  });
 }
 
 function drawDots(){
@@ -2797,9 +3218,16 @@ function updateLockText(){
     t='اكتب الـ PIN الحالي';
     s='محتاجينه قبل التغيير';
   }
+  if(pinState.mode==='unlock'&&!S.meta.pinHash&&bioOn()){
+    t='افتح بالبصمة';
+    s='حطّ صباعك على الحسّاس';
+  }
   lockTitle.textContent=t;
   lockSub.textContent=s;
   lockCancel.classList.toggle('hidden',pinState.mode==='unlock');
+  var hasPin=!!S.meta.pinHash;
+  if(lockDots)lockDots.classList.toggle('hidden',!hasPin);
+  if(lockPad)lockPad.classList.toggle('hidden',!hasPin);
 }
 function startPin(mode,after){
   pinState={mode:mode,phase:'enter',buf:'',first:'',fails:pinState.fails||0,after:after||null,blockedUntil:0};
@@ -2807,6 +3235,7 @@ function startPin(mode,after){
   lockEl.classList.remove('shake');
   updateLockText();
   drawDots();
+  refreshLockBio();
 }
 function closeLock(){
   pinState.buf='';
@@ -2881,6 +3310,8 @@ function pinComplete(){
     else html+='<button type="button" data-k="'+k+'">'+k+'</button>';
   });
   lockPad.innerHTML=html;
+  var lockBioBtn=document.getElementById('lockBio');
+  if(lockBioBtn)lockBioBtn.addEventListener('click',bioUnlock);
   lockPad.addEventListener('click',function(e){
     var b=e.target.closest('[data-k]');
     if(!b)return;
@@ -2993,6 +3424,19 @@ app.addEventListener('click',function(e){
   else if(act==='pinRemove')startPin('verify','remove');
   else if(act==='lockNow')startPin('unlock');
   else if(act==='newSale'){draftNew();go('sale');}
+  else if(act==='install')doInstall();
+  else if(act==='bioEnroll')bioEnroll();
+  else if(act==='bioRemove')bioRemove();
+  else if(act==='openDrawer')go('drawer');
+  else if(act==='saveDrawer')saveDrawer();
+  else if(act==='closeMonth')closeMonth(id);
+  else if(act==='openMonth')openMonth(id);
+  else if(act==='uiDark')setUi('dark',id==='1');
+  else if(act==='uiFs')setUi('fs',Number(id)||1);
+  else if(act==='quickItem')go('quickItem');
+  else if(act==='saveQuickItem')saveQuickItem();
+  else if(act==='backToSale')go('sale');
+  else if(act==='dropImg'){pendingImg='';render();}
   else if(act==='salePlus')salePlus(id);
   else if(act==='saleMinus')saleMinus(id);
   else if(act==='saleMode')saleMode(id);
@@ -3044,8 +3488,37 @@ app.addEventListener('click',function(e){
 
 app.addEventListener('change',function(e){
   var t=e.target;
-  if(t&&t.classList&&t.classList.contains('lq')){render();}
+  if(t&&t.classList&&t.classList.contains('lq')){render();return;}
+  if(t&&t.id==='iImg'&&t.files&&t.files[0]){shrinkImage(t.files[0]);}
 });
+
+/* بنصغّر صورة الصنف على الموبايل قبل التخزين (حد أقصى 320 بكسل، JPEG) */
+function shrinkImage(file){
+  var fr=new FileReader();
+  fr.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var max=320,w=img.width,h=img.height;
+      if(w>h&&w>max){h=Math.round(h*max/w);w=max;}
+      else if(h>=w&&h>max){w=Math.round(w*max/h);h=max;}
+      var cv=document.createElement('canvas');
+      cv.width=w;cv.height=h;
+      var ctx=cv.getContext('2d');
+      ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);
+      ctx.drawImage(img,0,0,w,h);
+      var out;
+      try{out=cv.toDataURL('image/jpeg',0.72);}catch(err){toast('مش قادر أقرا الصورة');return;}
+      if(out.length>160000){toast('الصورة كبيرة — جرّب صورة تانية');return;}
+      pendingImg=out;
+      render();
+      toast('الصورة اتظبطت');
+    };
+    img.onerror=function(){toast('مش قادر أقرا الصورة');};
+    img.src=String(fr.result);
+  };
+  fr.onerror=function(){toast('مش قادر أقرا الملف');};
+  fr.readAsDataURL(file);
+}
 app.addEventListener('keydown',function(e){
   if(e.key!=='Enter'&&e.key!==' ')return;
   var el=e.target.closest&&e.target.closest('[role=button]');
@@ -3089,6 +3562,17 @@ app.addEventListener('input',function(e){
     draft.paidText=t.value;
     return;
   }
+  if(t.id==='dCount'){
+    var dv=toPiasters(t.value);
+    var stD=todayStats();
+    var dd=dv-stD.net;
+    var ddEl=document.getElementById('dDiff');
+    if(ddEl){
+      ddEl.innerHTML=(Math.round(dd)===0?'مظبوط ✅':((dd<0?'ناقص ':'زيادة ')+fmtMoney(Math.abs(dd))+' ج.م'));
+      ddEl.style.color=Math.round(dd)===0?'#166534':(dd<0?'#b91c1c':'#92400e');
+    }
+    return;
+  }
   if(t.classList&&t.classList.contains('lq')&&draft){
     var lid=t.getAttribute('data-id');
     var raw=normalizeDigits(t.value);
@@ -3127,6 +3611,8 @@ hBack.addEventListener('click',function(){
   else if(v.name==='editEntry'){var e=entry(v.id);go('customer',e?e.customerId:null);}
   else if(v.name==='newItem'||v.name==='editItem')go('stock');
   else if(v.name==='pickCust')go('sale');
+  else if(v.name==='quickItem')go('sale');
+  else if(v.name==='drawer')go('today');
   else if(v.name==='saleDone')go('customers');
   else if(v.name==='sales')go('stock');
   else if(v.name==='promises')go('customers');
@@ -3165,17 +3651,22 @@ function boot(){
   }).then(function(migV1){
     return migrateToV3().then(function(migV3){
       return migrateToV4().then(function(migV4){
-        return migrateToV5().then(function(migV5){return {v1:migV1,v3:migV3,v4:migV4,v5:migV5};});
+        return migrateToV5().then(function(migV5){
+          return migrateToV6().then(function(migV6){return {v1:migV1,v3:migV3,v4:migV4,v5:migV5,v6:migV6};});
+        });
       });
     });
   }).then(function(migAll){
-    var mig=migAll.v1, mig3=migAll.v3, mig4=migAll.v4, mig5=migAll.v5;
+    var mig=migAll.v1, mig3=migAll.v3, mig4=migAll.v4, mig5=migAll.v5, mig6=migAll.v6;
     rebuildIndex();
+    applyUi();
     return askPersist().then(estimateUsage).then(function(){
       splash.classList.add('hidden');
       render();
-      if(S.meta.pinHash)startPin('unlock');
-      if(mig5&&mig5.migrated&&!mig.migrated){
+      if(S.meta.pinHash||bioOn())startPin('unlock');
+      if(mig6&&mig6.migrated&&!mig.migrated){
+        setTimeout(function(){toast('التطبيق اتحدث — حساب الدرج وتقفيل الشهر جاهزين');},700);
+      }else if(mig5&&mig5.migrated&&!mig.migrated){
         setTimeout(function(){toast('التطبيق اتحدث — شاشة النهارده والمصروفات جاهزة');},700);
       }else if(mig4&&mig4.migrated&&!mig.migrated){
         setTimeout(function(){toast('التطبيق اتحدث — أعمار الديون والتحصيل جاهزين');},700);
