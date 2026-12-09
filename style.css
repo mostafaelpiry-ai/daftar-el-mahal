@@ -58,6 +58,8 @@ label.fld span{display:block;font-size:13.5px;font-weight:800;color:#3f4f46;marg
 .tabs button{flex:1;background:none;border:0;padding:9px 4px 10px;font-family:inherit;font-size:12px;font-weight:800;color:#7b8b82;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 .tabs button.on{color:#0f5132}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabs.seven button{padding:8px 1px 9px;font-size:10.5px;gap:3px}
+.tabs.seven svg{width:21px;height:21px}
 #toast{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));right:50%;transform:translateX(50%);background:#12211a;color:#fff;padding:12px 18px;border-radius:24px;font-size:14px;display:none;z-index:60;max-width:88%;text-align:center;align-items:center;gap:10px}
 #toast.on{display:flex}
 #toast button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:14px;padding:8px 13px;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;white-space:nowrap}
