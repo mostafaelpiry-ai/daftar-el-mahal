@@ -776,6 +776,9 @@ function incomeView(){
     '<div class="card">'+
       '<div class="kv"><span class="k">إيرادات المبيعات</span><span class="v">'+fmtMoney(inc.rev)+' ج.م</span></div>'+
       '<div class="kv"><span class="k">− تكلفة البضاعة المباعة</span><span class="v">'+fmtMoney(inc.cogs)+' ج.م</span></div>'+
+      '<div class="kv"><span class="k">− فروق تكلفة وتقريب (5030)</span><span class="v">'+fmtMoney(inc.diff)+' ج.م</span></div>'+
+      '<div class="kv" style="padding-right:14px"><span class="k" style="font-size:12px;color:#6b7280">من المرتجعات</span><span class="v" style="font-size:12.5px">'+fmtMoney(inc.diffRet)+' ج.م</span></div>'+
+      '<div class="kv" style="padding-right:14px"><span class="k" style="font-size:12px;color:#6b7280">من التقريب</span><span class="v" style="font-size:12.5px">'+fmtMoney(inc.diffRound)+' ج.م</span></div>'+
       '<div class="kv"><span class="k">= الربح الإجمالي</span><span class="v">'+fmtMoney(inc.gross)+' ج.م</span></div>'+
       '<div class="kv"><span class="k">− مصروفات التشغيل</span><span class="v">'+fmtMoney(inc.opex)+' ج.م</span></div>'+
       '<div class="kv"><span class="k">= صافي الربح</span><span class="v" style="color:'+(inc.net<0?'#b91c1c':'#166534')+'">'+fmtMoney(inc.net)+' ج.م</span></div>'+
