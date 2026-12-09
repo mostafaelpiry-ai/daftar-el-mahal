@@ -189,3 +189,44 @@ body.fs3 .topcard .big{font-size:40px}
 body.fs3 .tabs button{font-size:14px}
 body.fs3 label.fld span{font-size:16px}
 body.fs3 .hrow .d{font-size:14px;flex:0 0 86px}
+
+/* ===== الطباعة (8.9): الورقة مخفية على الشاشة، وبتظهر في الطباعة بس ===== */
+#dmPrint{display:none}
+#dmPrintBar{margin:6px 0}
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{background:#fff!important;color:#000!important;padding:0!important;margin:0!important;min-height:0!important;height:auto!important}
+  body>*:not(#dmPrint){display:none!important}
+  #dmPrint{display:block!important;direction:rtl;text-align:right;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;font-size:13px;line-height:1.55;color:#000;background:#fff;width:100%}
+  #dmPrint *{box-shadow:none!important;text-shadow:none!important}
+  #dmPrint button,#dmPrint input,#dmPrint select,#dmPrint textarea,#dmPrint nav,#dmPrint .noprint{display:none!important}
+  #dmPrint .phead{border-bottom:2px solid #0f5132;padding-bottom:8px;margin-bottom:12px}
+  #dmPrint .pshop{font-size:22px;font-weight:900;color:#0f5132}
+  #dmPrint .ptitle{font-size:17px;font-weight:800;margin-top:2px}
+  #dmPrint .pinfo{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-size:12.5px;color:#333}
+  #dmPrint .pmeta{display:flex;justify-content:space-between;gap:12px;margin:8px 0 10px;font-size:13.5px}
+  #dmPrint table{width:100%;border-collapse:collapse}
+  #dmPrint thead{display:table-header-group}
+  #dmPrint tr,#dmPrint .kv,#dmPrint .r,#dmPrint .row,#dmPrint .hrow,#dmPrint .line,#dmPrint .ptot>div{break-inside:avoid;page-break-inside:avoid}
+  #dmPrint th,#dmPrint td{border-bottom:1px solid #bbb;padding:6px 5px;text-align:right;vertical-align:top}
+  #dmPrint th{background:#eef2ef!important;font-size:12px;border-top:1px solid #888;border-bottom:1px solid #888}
+  #dmPrint .c-no{width:28px;text-align:center}
+  #dmPrint .c-q,#dmPrint .c-price,#dmPrint .c-amt,#dmPrint .c-d{white-space:nowrap}
+  #dmPrint .c-cnt{width:80px;border-right:1px solid #bbb;border-left:1px solid #bbb}
+  #dmPrint .ptot{margin-top:12px;margin-right:auto;width:62%;font-size:14px}
+  #dmPrint .ptot>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #ddd}
+  #dmPrint .ptot .g{font-size:16px;font-weight:900;border-bottom:2px solid #000}
+  #dmPrint .pfoot{margin-top:18px;padding-top:6px;border-top:1px solid #999;text-align:center;font-size:11.5px;color:#444}
+  #dmPrint .pclone .card,#dmPrint .pclone .topcard{background:#fff!important;border:1px solid #bbb;border-radius:0;margin:8px 0;padding:8px 10px;break-inside:auto}
+  #dmPrint .pclone .kv,#dmPrint .pclone .r,#dmPrint .pclone .row,#dmPrint .pclone .hrow{background:#fff!important;border-radius:0}
+  #dmPrint .pclone *{color:#000!important}
+  #dmPrint .pclone .big{font-size:20px}
+  #dmPrint.dm-r{width:72mm;font-size:11px;line-height:1.4}
+  #dmPrint.dm-r .pshop{font-size:16px;text-align:center}
+  #dmPrint.dm-r .ptitle{text-align:center;font-size:13px}
+  #dmPrint.dm-r .pinfo,#dmPrint.dm-r .pmeta{flex-direction:column;gap:1px;font-size:11px}
+  #dmPrint.dm-r .c-no,#dmPrint.dm-r .c-price{display:none}
+  #dmPrint.dm-r th,#dmPrint.dm-r td{padding:3px 2px}
+  #dmPrint.dm-r .ptot{width:100%}
+  #dmPrint.dm-r .ptot .g{font-size:13px}
+}
