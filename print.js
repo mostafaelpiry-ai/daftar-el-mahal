@@ -33,10 +33,17 @@ function saleBody(s){
       '<td class="c-amt">'+fmtMoney(l.price*l.qty)+'</td></tr>';
   }).join('');
   var meta='<div class="pmeta"><div>الزبون: <b>'+esc(s.customerName||'زبون نقدي')+'</b></div>'+
-    '<div>التاريخ: <b>'+dstr(s.date)+'</b></div></div>';
+    '<div>تاريخ الفاتورة: <b>'+dstr(s.date)+'</b></div></div>';
+  var rets=(S.returns||[]).filter(function(r){return r.kind==='sale'&&r.saleId===s.id;}).sort(function(a,z){
+    var d=String(a.date||'').localeCompare(String(z.date||''));return d!==0?d:((a.createdAt||0)-(z.createdAt||0));});
+  var retTotal=0;
+  var retRows=rets.map(function(r){retTotal+=Math.round(Number(r.total)||0);
+    return '<div class="ret"><span>مرتجع بتاريخ '+dstr(r.date)+'</span><b>-'+money(r.total)+'</b></div>';}).join('');
   var tot='<div class="ptot"><div class="g"><span>الإجمالي</span><b>'+money(s.total)+'</b></div>'+
     (s.paid>0?'<div><span>المدفوع</span><b>'+money(s.paid)+'</b></div>':'')+
-    (s.due>0?'<div><span>الباقي آجل</span><b>'+money(s.due)+'</b></div>':'')+'</div>';
+    (s.due>0?'<div><span>الباقي آجل</span><b>'+money(s.due)+'</b></div>':'')+
+    retRows+
+    (rets.length?'<div class="g net"><span>الصافي بعد المرتجع</span><b>'+money(s.total-retTotal)+'</b></div>':'')+'</div>';
   return meta+'<table><thead><tr><th class="c-no">#</th><th class="c-nm">الصنف</th><th class="c-q">الكمية</th>'+
     '<th class="c-price">السعر</th><th class="c-amt">الإجمالي</th></tr></thead><tbody>'+rows+'</tbody></table>'+tot;
 }
@@ -48,7 +55,7 @@ function purBody(p){
       '<td class="c-amt">'+fmtMoney(purLine(l))+'</td></tr>';
   }).join('');
   var meta='<div class="pmeta"><div>المورد: <b>'+esc(p.supplierName||'—')+'</b></div>'+
-    '<div>التاريخ: <b>'+dstr(p.date)+'</b></div></div>';
+    '<div>تاريخ الفاتورة: <b>'+dstr(p.date)+'</b></div></div>';
   var tot='<div class="ptot"><div class="g"><span>الإجمالي</span><b>'+money(p.total)+'</b></div>'+
     (p.paid>0?'<div><span>مدفوع كاش</span><b>'+money(p.paid)+'</b></div>':'')+
     (p.due>0?'<div><span>آجل على المورد</span><b>'+money(p.due)+'</b></div>':'')+'</div>';
@@ -62,15 +69,17 @@ function stmtBody(id){
     var d=String(a.date||'').localeCompare(String(z.date||''));
     return d!==0?d:((a.createdAt||0)-(z.createdAt||0));
   });
+  var run=0;
   var rows=ents.map(function(e){
     var isDebt=e.type==='debt';
+    run+=isDebt?e.amount:-e.amount;
     return '<tr><td class="c-d">'+dstr(e.date)+'</td><td class="c-nm">'+esc(e.note||(isDebt?'آجل':'دفعة'))+'</td>'+
-      '<td class="c-amt">'+(isDebt?'+':'-')+fmtMoney(e.amount)+'</td></tr>';
+      '<td class="c-amt">'+(isDebt?'+':'-')+fmtMoney(e.amount)+'</td><td class="c-run">'+fmtMoney(run)+'</td></tr>';
   }).join('');
   var balLine=b>0?('عليه '+money(b)):(b<0?('دفع زيادة '+money(-b)):'حسابه متسدد');
   return '<div class="pmeta"><div>الزبون: <b>'+esc(c.name)+'</b></div>'+(c.phone?'<div>التليفون: <b dir="ltr">'+esc(c.phone)+'</b></div>':'')+'</div>'+
-    '<table><thead><tr><th class="c-d">التاريخ</th><th class="c-nm">البيان</th><th class="c-amt">المبلغ (ج.م)</th></tr></thead><tbody>'+
-    (rows||'<tr><td colspan="3">مفيش حركات</td></tr>')+'</tbody></table>'+
+    '<table><thead><tr><th class="c-d">التاريخ</th><th class="c-nm">البيان</th><th class="c-amt">المبلغ (ج.م)</th><th class="c-run">الرصيد بعد الحركة</th></tr></thead><tbody>'+
+    (rows||'<tr><td colspan="4">مفيش حركات</td></tr>')+'</tbody></table>'+
     '<div class="ptot"><div class="g"><span>الرصيد</span><b>'+balLine+'</b></div>'+
     (ag.days!=null?'<div><span>أقدم دين</span><b>'+ag.days+' يوم</b></div>':'')+'</div>';
 }
@@ -84,7 +93,7 @@ function stockBody(){
       '<td class="c-q">'+esc(fmtQty(it.qty))+'</td><td class="c-price">'+fmtMoney(it.price)+'</td>'+
       '<td class="c-amt">'+fmtMoney(val)+'</td><td class="c-cnt"></td></tr>';
   }).join('');
-  return '<div class="pmeta"><div>عدد الأصناف: <b>'+items.length+'</b></div><div>التاريخ: <b>'+dstr(DM.today())+'</b></div></div>'+
+  return '<div class="pmeta"><div>عدد الأصناف: <b>'+items.length+'</b></div></div>'+
     '<table><thead><tr><th class="c-no">#</th><th class="c-nm">الصنف</th><th class="c-q">الكمية</th>'+
     '<th class="c-price">سعر البيع</th><th class="c-amt">قيمة المخزون</th><th class="c-cnt">العدد الفعلي</th></tr></thead><tbody>'+
     (rows||'<tr><td colspan="6">مفيش أصناف</td></tr>')+'</tbody></table>'+
@@ -105,8 +114,8 @@ function docInfo(v){
   var m=MAP[v.name];
   var sub=(document.getElementById('hSub')||{}).textContent||'';
   var no='';
-  if(v.name==='saleDetail'||v.name==='saleDone'){no='رقم الفاتورة: '+shortNo(v.id);}
-  else if(v.name==='purDetail'){no='رقم الفاتورة: '+shortNo(v.id);}
+  if(v.name==='saleDetail'||v.name==='saleDone'){var sl=DM.sale(v.id);no='رقم الفاتورة: '+((sl&&sl.no)?DM.invNo('sale',sl.no):shortNo(v.id));}
+  else if(v.name==='purDetail'){var pu=DM.purchase(v.id);no='رقم الفاتورة: '+((pu&&pu.no)?DM.invNo('purchase',pu.no):shortNo(v.id));}
   else if(v.name==='supAcc'){var sp=DM.sup(v.id);no=sp?('المورد: '+sp.name):'';}
   else if(v.name==='reports'||v.name==='income'){no=sub;}
   return {title:m.title,no:no};
@@ -126,7 +135,7 @@ function build(mode){
   var receipt=(mode==='receipt'&&m.receipt);
   var html='<div class="phead"><div class="pshop">'+esc(S.shop||'المحل')+'</div>'+
     '<div class="ptitle">'+esc(info.title)+'</div>'+
-    '<div class="pinfo"><span>التاريخ: '+dstr(DM.today())+'</span>'+(info.no?'<span>'+esc(info.no)+'</span>':'')+'</div></div>'+
+    '<div class="pinfo"><span>تاريخ الطباعة: '+dstr(DM.today())+'</span>'+(info.no?'<span>'+esc(info.no)+'</span>':'')+'</div></div>'+
     body+
     '<div class="pfoot">'+(v.name==='saleDetail'||v.name==='saleDone'?'شكراً لتعاملكم معانا · ':'')+'اتطبع من دفتر المحل · '+dstr(DM.today())+'</div>';
   return {html:html,receipt:receipt};
