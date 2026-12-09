@@ -403,8 +403,8 @@ function savePurchase(){
   if(p.paid>0)jl.push({acc:DM.boxAccount(p.boxId||defaultBoxId()),credit:p.paid});
   if(p.due>0)jl.push({acc:DM.ACC_AP,credit:p.due});
   var cdiff=p.total-invAdd;
-  if(cdiff>0)jl.push({acc:DM.ACC_DIFF,debit:cdiff});
-  else if(cdiff<0)jl.push({acc:DM.ACC_DIFF,credit:-cdiff});
+  if(cdiff>0)jl.push({acc:DM.ACC_DIFF,debit:cdiff,src:'round'});
+  else if(cdiff<0)jl.push({acc:DM.ACC_DIFF,credit:-cdiff,src:'round'});
   DM.saveMovement({stores:['purchases'],records:[{store:'purchases',obj:p}],itemQty:qtyUp,
     refType:'purchase',refId:p.id,date:p.date,memo:'فاتورة شراء'+(p.supplierName?' — '+p.supplierName:''),
     lines:jl,memory:function(){S.purchases.push(p);}
@@ -726,6 +726,18 @@ function accCheckView(){
       '<span class="v" style="color:'+(d?'#b91c1c':'#166534')+'">'+fmtMoney(r.expect)+' ج.م'+
       (d?('<div style="font-size:11px">فرق '+fmtMoney(d)+'</div>'):'')+'</span></div>';
   }).join('')+'</div>';
+  var d5030=Math.round(DM.accBalance(DM.ACC_DIFF));
+  var invNow=Math.round(DM.invValue());
+  var pct=invNow>0?(Math.abs(d5030)/invNow)*100:0;
+  var hot=invNow>0&&pct>0.5;
+  html+='<div class="card"><div class="kv"><span class="k">فروق تكلفة وتقريب (5030)'+
+    '<div style="font-size:11px;color:#6b7280">الفرق بين سعر الشراء ومتوسط التكلفة + كسور القروش</div></span>'+
+    '<span class="v">'+fmtMoney(d5030)+' ج.م</span></div>'+
+    '<div class="kv"><span class="k">نسبتها من قيمة المخزون</span><span class="v">'+
+    (invNow>0?((Math.round(pct*100)/100)+'%'):'—')+'</span></div>'+
+    (hot?'<div class="note" style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;margin:8px 0 0">'+
+      'تنبيه: فروق التكلفة والتقريب عدّت 0.5% من قيمة المخزون. راجع أسعار الشراء ومتوسط التكلفة.'+'</div>':'')+
+    '</div>';
   var tb=DM.trialBalance();
   html+='<div class="card"><div class="kv"><span class="k">ميزان المراجعة</span><span class="v">'+
     (tb.balanced?'قافل':'فيه فرق')+'</span></div>'+
@@ -819,8 +831,8 @@ function saveStockIn(){
   var creditAcc=stkIn.src==='supplier'?ACC_AP:(stkIn.src==='capital'?ACC_CAP:boxAccount(boxId));
   var lines=[{acc:ACC_INV,debit:invAdd},{acc:creditAcc,credit:val}];
   var cdiff=val-invAdd;
-  if(cdiff>0)lines.push({acc:DM.ACC_DIFF,debit:cdiff});
-  else if(cdiff<0)lines.push({acc:DM.ACC_DIFF,credit:-cdiff});
+  if(cdiff>0)lines.push({acc:DM.ACC_DIFF,debit:cdiff,src:'round'});
+  else if(cdiff<0)lines.push({acc:DM.ACC_DIFF,credit:-cdiff,src:'round'});
   var pur=null;
   if(stkIn.src==='supplier'){
     var sp=sup(stkIn.supplierId);
@@ -1044,7 +1056,7 @@ var ACTS={
     else if(k==='stockOut'){stkOut={itemId:null,q:'',qty:'',reason:'damage'};go('stockOut');}
     else if(k==='count'){cntState={q:'',vals:{}};go('countSheet');}
     else if(k==='collect'){colState={q:''};go('collectPick');}
-    else go('customers');
+    else return false;
   },
   'oiPick':function(i){stkIn.itemId=i;stkIn.cost='';stkIn.qty='';render();},
   'ooPick':function(i){stkOut.itemId=i;stkOut.qty='';render();},
@@ -1105,7 +1117,7 @@ var ACTS={
 window.DM_ACC={
   render:function(name,id){var f=VIEWS[name];return f?f(id):'';},
   hasView:function(name){return !!VIEWS[name];},
-  act:function(act,id){var f=ACTS[act];if(!f)return false;f(id);return true;},
+  act:function(act,id){var f=ACTS[act];if(!f)return false;var r=f(id);return r===false?false:true;},
   hasAct:function(act){return !!ACTS[act];},
   opsSearch:function(kind,v){
     if(kind==='in'){stkIn.q=v;var a=document.getElementById('oiList');if(a)a.innerHTML=opsItemRows('in',v);}
