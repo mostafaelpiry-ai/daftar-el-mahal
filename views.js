@@ -329,8 +329,8 @@ function stockView(){
       '<button class="btn grey" data-act="newItem">+ صنف</button>'+
     '</div>'+
     '<div class="salebar" style="margin-top:-4px">'+
-      '<button class="btn" data-act="goPurNew">+ شراء (فاتورة مشتريات)</button>'+
-      '<button class="btn grey" data-act="goSuppliers">الموردين</button>'+
+      '<button class="btn" data-act="opsOpen" data-id="pur">+ شراء (فاتورة مشتريات)</button>'+
+      '<button class="btn grey" data-act="opsOpen" data-id="sup">الموردين</button>'+
     '</div>';
   var ts=todaySales();
   if(ts.length){
@@ -562,7 +562,7 @@ function saleItemsHtml(){
 
 function itemForm(id){
   var it=id?item(id):null;
-  if(pendingImgId!==(id||'new')){DM.getPendingImg()=null;pendingImgId=id||'new';}
+  if(DM.getPendingImgId()!==(id||'new')){DM.setPendingImg(null);DM.setPendingImgId(id||'new');}
   var img=(DM.getPendingImg()!==null)?DM.getPendingImg():(it&&it.img?it.img:'');
   return '<div class="card">'+
       '<div class="thumbrow">'+
