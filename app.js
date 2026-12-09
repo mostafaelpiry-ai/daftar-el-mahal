@@ -75,7 +75,7 @@ window.addEventListener('appinstalled',function(){
 
 /* الحالة في الذاكرة — بتتحمّل مرة واحدة من التخزين */
 var S={shop:'المحل',customers:[],entries:[],items:[],sales:[],expenses:[],drawer:[],boxes:[],transfers:[],accounts:[],journal:[],suppliers:[],purchases:[],returns:[],spayments:[],stockmoves:[],meta:{}};
-var view={name:'customers',id:null,q:'',limit:PAGE_SIZE,age:'all',sort:'amt',expCat:'أخرى',month:''};
+var view={name:'ops',id:null,q:'',limit:PAGE_SIZE,age:'all',sort:'amt',expCat:'أخرى',month:''};
 var run={list:[],i:0,tone:'soft'};   /* شاشة تذكير المتأخرين */
 var storageMode='idb';   /* 'idb' أو 'local' */
 var db=null;
@@ -2511,6 +2511,7 @@ function render(){
   else if(v.name==='debt')html=entryForm(v.id,'debt',null);
   else if(v.name==='payment')html=entryForm(v.id,'payment',null);
   else if(v.name==='editEntry'){var e=entry(v.id);html=e?entryForm(e.customerId,e.type,e.id):'<div class="empty">الحركة مش موجودة</div>';}
+  else if(v.name==='ops')html=opsView();
   else if(v.name==='stock')html=stockView();
   else if(v.name==='promises')html=promisesView();
   else if(v.name==='promise')html=promiseForm(v.id);
@@ -2994,6 +2995,66 @@ function saveShop(){
   S.shop=v||'المحل';
   putMeta('shop',S.shop);
   toast('اسم المحل اتحفظ');render();
+}
+
+/* ===== صفحة «العمليات»: كل الحركات من مكان واحد =====
+   التوجيه مركزي هنا (opsGo) عشان أزرار الوصول في أي شاشة تتحول للصفحة دي بعدين
+   من غير ما تتشال. */
+function opsGroups(){
+  return [
+    {title:'مبيعات',items:[
+      {k:'sale',label:'فاتورة بيع',sub:'بيع كاش أو آجل'},
+      {k:'sret',label:'مرتجع بيع',sub:'صنف رجع من زبون'}
+    ]},
+    {title:'مشتريات',items:[
+      {k:'pur',label:'فاتورة شراء',sub:'بضاعة جديدة'},
+      {k:'pret',label:'مرتجع شراء',sub:'بضاعة رجعت للمورد'},
+      {k:'sup',label:'الموردين',sub:'حسابات ودفعات'}
+    ]},
+    {title:'المخزن',items:[
+      {k:'stockIn',label:'إذن إضافة',sub:'كمية داخلة'},
+      {k:'stockOut',label:'إذن صرف / تالف',sub:'كمية خارجة'},
+      {k:'count',label:'جرد',sub:'تظبيط الكميات'}
+    ]},
+    {title:'الخزينة',items:[
+      {k:'collect',label:'تحصيل من زبون',sub:'دفعة نقدية'},
+      {k:'expense',label:'مصروف',sub:'فلوس خرجت'},
+      {k:'transfer',label:'تحويل بين الخزاين',sub:'من خزنة لخزنة'}
+    ]},
+    {title:'محاسبة وتقارير',items:[
+      {k:'acc',label:'المحاسبة',sub:'قيود وميزان'},
+      {k:'check',label:'فحص الأرصدة',sub:'كل خزنة = حسابها'}
+    ]}
+  ];
+}
+function opsGo(k){
+  if(k==='sale'){draftNew();go('sale');}
+  else if(k==='sret'){go('sales');}
+  else if(k==='pur'){if(window.DM_ACC&&DM_ACC.act)DM_ACC.act('goPurNew');else go('pur');}
+  else if(k==='pret'){go('purchases');}
+  else if(k==='sup'){go('suppliers');}
+  else if(k==='stockIn'){go('newItem');}
+  else if(k==='stockOut'||k==='count'){go('stock');}
+  else if(k==='collect'){go('customers');}
+  else if(k==='expense'){go('expense');}
+  else if(k==='transfer'){go('transfer');}
+  else if(k==='acc'){go('acc');}
+  else if(k==='check'){go('accCheck');}
+}
+function opsView(){
+  var g=opsGroups();
+  var html='<div class="topcard" style="margin-bottom:10px"><div class="lbl">العمليات</div>'+
+    '<div class="meta">اختار الحركة اللي عايزها</div></div>';
+  g.forEach(function(grp){
+    html+='<div class="card"><div style="font-size:13px;font-weight:900;margin-bottom:8px">'+esc(grp.title)+'</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+      grp.items.map(function(it){
+        return '<button data-act="opsOpen" data-id="'+it.k+'" style="text-align:right;padding:12px 10px;border-radius:14px;border:1px solid #d9e3dd;background:#fff;font-family:inherit">'+
+          '<div style="font-size:14px;font-weight:900;color:#0f5132">'+esc(it.label)+'</div>'+
+          '<div style="font-size:11px;color:#6b7280;margin-top:2px">'+esc(it.sub)+'</div></button>';
+      }).join('')+'</div></div>';
+  });
+  return html;
 }
 
 /* ============================================================
@@ -3856,7 +3917,8 @@ app.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');
   if(!el)return;
   var act=el.getAttribute('data-act'), id=el.getAttribute('data-id');
-  if(act==='open')go('customer',id);
+  if(act==='opsOpen')opsGo(id);
+  else if(act==='open')go('customer',id);
   else if(act==='newCustomer')go('newCustomer');
   else if(act==='editCustomer')go('editCustomer',id);
   else if(act==='newDebt')go('debt',id);
@@ -4312,7 +4374,7 @@ window.DM={
   returnedQtyOfPurchase:returnedQtyOfPurchase, returnedQtyOfSale:returnedQtyOfSale,
   delPurchaseAction:delPurchaseAction, delReturnAction:delReturnAction, delSpayAction:delSpayAction,
   buildBackup:buildBackup, downloadBackup:downloadBackup, backupFileName:backupFileName, markBackupDone:markBackupDone,
-  storageMode:function(){return storageMode;}, migrateToV10:migrateToV10, validateBackup:validateBackup, importData:importData, putMeta:putMeta,  getDraft:function(){return draft;}, getPendingImg:function(){return pendingImg;}, getBoxFormType:function(){return boxFormType;}, rebuildIndex:rebuildIndex, regenJournal:regenJournal, ICO_OK:ICO_OK, ICO_WARN:ICO_WARN,
+  storageMode:function(){return storageMode;}, migrateToV10:migrateToV10, validateBackup:validateBackup, importData:importData, putMeta:putMeta,  getDraft:function(){return draft;}, getPendingImg:function(){return pendingImg;}, getPendingImgId:function(){return pendingImgId;}, setPendingImg:function(v){pendingImg=v;}, setPendingImgId:function(v){pendingImgId=v;}, getBoxFormType:function(){return boxFormType;}, rebuildIndex:rebuildIndex, regenJournal:regenJournal, ICO_OK:ICO_OK, ICO_WARN:ICO_WARN,
   accCheckRows:accCheckRows,
   saveMovement:saveMovement, txRun:txRun, unpostRefIn:unpostRefIn, buildJournal:buildJournal,
   invValue:invValue, stockSrcAsk:stockSrcAsk, applyStockMove:applyStockMove, postBoxOpening:postBoxOpening,
