@@ -486,10 +486,7 @@ function savePurRet(purId){
 function doSavePurRet(p,lines,total){
   var r={id:uid(),kind:'purchase',date:today(),purchaseId:p.id,supplierId:p.supplierId,supplierName:p.supplierName,
     lines:lines,total:total,refund:formRetMode||'credit',boxId:(formRetMode==='cash'?(DM.getFormBox()||defaultBoxId()):''),createdAt:Date.now()};
-  var jl=[];
-  if(r.refund==='cash')jl.push({acc:DM.boxAccount(r.boxId||defaultBoxId()),debit:r.total});
-  else jl.push({acc:DM.ACC_AP,debit:r.total});
-  jl.push({acc:DM.ACC_INV,credit:r.total});
+  var jl=DM.purReturnLines(r);
   DM.saveMovement({stores:['returns'],records:[{store:'returns',obj:r}],
     itemQty:lines.map(function(l){return {itemId:l.itemId,delta:-q3(l.qty)};}),
     refType:'return',refId:r.id,date:r.date,memo:'مرتجع مشتريات'+(r.supplierName?' — '+r.supplierName:''),
@@ -546,12 +543,7 @@ function doSaveSaleRet(sl,lines,total){
   var saleId=sl.id;
   var r={id:uid(),kind:'sale',date:today(),saleId:saleId,customerId:sl.customerId||'',customerName:sl.customerName||'',
     lines:lines,total:total,refund:formRetMode||'credit',boxId:(formRetMode==='cash'?(DM.getFormBox()||defaultBoxId()):''),createdAt:Date.now()};
-  var jl=[{acc:DM.ACC_SRET,debit:r.total}];
-  if(r.refund==='cash')jl.push({acc:DM.boxAccount(r.boxId||defaultBoxId()),credit:r.total});
-  else jl.push({acc:DM.ACC_AR,credit:r.total});
-  var cost=0;
-  (r.lines||[]).forEach(function(l){cost+=Math.round((Number(l.cost)||0)*q3(Number(l.qty)||0));});
-  if(cost>0){jl.push({acc:DM.ACC_INV,debit:cost});jl.push({acc:DM.ACC_COGS,credit:cost});}
+  var jl=DM.saleReturnLines(r);
   /* مرتجع على حساب الزبون: بينزل من رصيده كتخفيض (مش دفعة كاش) */
   var e2=null;
   if(r.refund!=='cash'&&r.customerId){
