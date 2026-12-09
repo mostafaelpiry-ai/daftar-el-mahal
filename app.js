@@ -2951,6 +2951,7 @@ function stText(id){
   if(!w)window.location.href=url;
 }
 function stPrint(id){
+  if(window.DM_PRINT&&view.name==='statement'){window.DM_PRINT.run('a4');return;}
   var c=cust(id);if(!c)return;
   var b=bal(c.id), ag=agingInfo(c.id);
   var ents=sortedEntries(c.id);
