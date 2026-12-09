@@ -121,6 +121,20 @@ var storageMode='idb';   /* 'idb' أو 'local' */
 var db=null;
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+/* ترقيم تسلسلي للفواتير: B-000123 للبيع و P-000045 للشراء. العدّاد في الإعدادات (meta)، وبيزيد ومبينزلش أبدًا، فحذف فاتورة مبيعيدش رقمها. */
+var INV_KEY={sale:'invSeqSale',purchase:'invSeqPurchase'};
+function invNo(kind,n){
+  n=Math.floor(Number(n)||0);
+  if(n<=0)return '';
+  var p=String(n);while(p.length<6)p='0'+p;
+  return (kind==='purchase'?'P-':'B-')+p;
+}
+function nextInvNo(kind){
+  var arr=kind==='purchase'?S.purchases:S.sales;
+  var m=Number(S.meta&&S.meta[INV_KEY[kind]])||0;
+  for(var i=0;i<arr.length;i++){var n=Number(arr[i].no)||0;if(n>m)m=n;}
+  return m+1;
+}
 /* المظهر: وضع ليلي + حجم خط — بيتحفظ في الإعدادات وبيتطبق على طول */
 function uiState(){
   var u=S.meta&&S.meta.ui;
@@ -1180,6 +1194,7 @@ function custFiltered2(q){
 function receiptHtml(s){
   var html='<div class="recv">'+
     '<div class="r" style="font-weight:900"><span>'+esc(S.shop||'المحل')+'</span><span>'+dstr(s.date)+'</span></div>';
+  if(s.no)html+='<div class="r"><span>رقم الفاتورة</span><span dir="ltr">'+invNo('sale',s.no)+'</span></div>';
   if(s.customerName)html+='<div class="r"><span>الزبون</span><span>'+esc(s.customerName)+'</span></div>';
   (s.lines||[]).forEach(function(l){
     html+='<div class="r"><span class="nm">'+esc(l.name)+' × '+l.qty+'</span><span class="amt">'+fmtMoney(l.price*l.qty)+'</span></div>';
@@ -3241,6 +3256,7 @@ function doSaveSale(lines,total,paid,due,c){
   savingSale=true;
   var sl={
     id:uid(),
+    no:nextInvNo('sale'),
     customerId:c?c.id:'',
     customerName:c?c.name:'',
     date:today(),
@@ -3266,6 +3282,7 @@ function doSaveSale(lines,total,paid,due,c){
   var recs=[{store:'sales',obj:sl}];
   if(e)recs.push({store:'entries',obj:e});
   recs.push({store:'meta',obj:{k:'entriesSinceBackup',v:(Number(S.meta.entriesSinceBackup)||0)+(e?1:0)}});
+  recs.push({store:'meta',obj:{k:INV_KEY.sale,v:sl.no}});
   saveMovement({stores:['sales','entries','meta'],records:recs,
     itemQty:sl.lines.map(function(l){return {itemId:l.itemId,delta:-q3(l.qty)};}),
     refType:'sale',refId:sl.id,date:sl.date,
@@ -3274,6 +3291,7 @@ function doSaveSale(lines,total,paid,due,c){
       S.sales.push(sl);
       if(e){S.entries.push(e);rebuildIndex();}
       S.meta.entriesSinceBackup=(Number(S.meta.entriesSinceBackup)||0)+(e?1:0);
+      S.meta[INV_KEY.sale]=sl.no;
     }
   }).then(function(){
     savingSale=false;
@@ -4285,6 +4303,68 @@ function migrateToV11(){
     .then(function(){return {migrated:oldName!=='فروق تكلفة وتقريب',from:oldName,to:a.name};});
 }
 
+/* v12: ترقيم الفواتير القديمة بالترتيب (التاريخ ثم وقت الإنشاء). نسخة احتياطية الأول، ومعاملة واحدة، ومرة واحدة (idempotent).
+   الفاتورة اللي ليها رقم أصلًا مبتتغيرش، والعدّاد بيكمّل من أعلى رقم موجود. */
+var LS_V11_BACKUP='daftar-el-mahal-v11-backup';
+function migrateToV12(){
+  if(S.meta&&S.meta.migratedToV12)return Promise.resolve({migrated:false});
+  var snapshot={
+    app:'دفتر المحل',version:11,exportedAt:new Date().toISOString(),
+    shop:S.shop,customers:S.customers,entries:S.entries,items:S.items,sales:S.sales,
+    expenses:S.expenses,drawer:S.drawer,boxes:S.boxes,transfers:S.transfers,
+    accounts:S.accounts,journal:S.journal,suppliers:S.suppliers,purchases:S.purchases,
+    returns:S.returns,spayments:S.spayments,stockmoves:S.stockmoves
+  };
+  var raw=JSON.stringify(snapshot);
+  try{localStorage.setItem(LS_V11_BACKUP,raw);}catch(e){}
+  function plan(arr,key){
+    var mx=Number(S.meta&&S.meta[key])||0,i;
+    for(i=0;i<arr.length;i++){var n=Number(arr[i].no)||0;if(n>mx)mx=n;}
+    var todo=arr.filter(function(r){return !(Number(r.no)>0);}).sort(function(a,b){
+      var d=String(a.date||'').localeCompare(String(b.date||''));
+      if(d!==0)return d;
+      var c=(a.createdAt||0)-(b.createdAt||0);
+      return c!==0?c:String(a.id).localeCompare(String(b.id));
+    });
+    todo.forEach(function(r){mx+=1;r.__newNo=mx;});
+    return {todo:todo,seq:mx};
+  }
+  var ps=plan(S.sales,INV_KEY.sale), pp=plan(S.purchases,INV_KEY.purchase);
+  function finish(){
+    ps.todo.forEach(function(r){r.no=r.__newNo;delete r.__newNo;});
+    pp.todo.forEach(function(r){r.no=r.__newNo;delete r.__newNo;});
+    S.meta[INV_KEY.sale]=ps.seq;S.meta[INV_KEY.purchase]=pp.seq;
+    S.meta.migratedToV12=true;S.meta.v11BackupRaw=raw;S.meta.v11BackupAt=Date.now();
+    return {migrated:true,sales:ps.todo.length,purchases:pp.todo.length};
+  }
+  function rollback(){
+    ps.todo.concat(pp.todo).forEach(function(r){delete r.__newNo;});
+  }
+  if(storageMode!=='idb'){
+    var res=finish();
+    return persistLocal().then(function(){return res;});
+  }
+  return new Promise(function(resolve,reject){
+    var t;
+    try{t=db.transaction(['sales','purchases','meta'],'readwrite');}catch(e){rollback();reject(e);return;}
+    t.oncomplete=function(){resolve(finish());};
+    t.onerror=function(){rollback();reject(t.error||new Error('v12-failed'));};
+    t.onabort=function(){rollback();reject(t.error||new Error('v12-aborted'));};
+    try{
+      ps.todo.forEach(function(r){var c={};for(var k in r)if(k!=='__newNo')c[k]=r[k];c.no=r.__newNo;t.objectStore('sales').put(c);});
+      pp.todo.forEach(function(r){var c={};for(var k in r)if(k!=='__newNo')c[k]=r[k];c.no=r.__newNo;t.objectStore('purchases').put(c);});
+      t.objectStore('meta').put({k:INV_KEY.sale,v:ps.seq});
+      t.objectStore('meta').put({k:INV_KEY.purchase,v:pp.seq});
+      t.objectStore('meta').put({k:'v11BackupRaw',v:raw});
+      t.objectStore('meta').put({k:'v11BackupAt',v:Date.now()});
+      t.objectStore('meta').put({k:'migratedToV12',v:true});
+    }catch(e){try{t.abort();}catch(_){}}
+  }).catch(function(err){
+    if(window.console)console.error('v12',err);
+    return {migrated:false,error:String(err&&err.message||err)};
+  });
+}
+
 function boot(){
   openDB().then(function(d){
     db=d;storageMode='idb';
@@ -4303,7 +4383,7 @@ function boot(){
               return migrateToV8().then(function(migV8){
                 return migrateToV9().then(function(migV9){
                   return migrateToV10().then(function(migV10){
-                  return migrateToV11().then(function(migV11){return {v1:migV1,v3:migV3,v4:migV4,v5:migV5,v6:migV6,v7:migV7,v8:migV8,v9:migV9,v10:migV10,v11:migV11};});
+                  return migrateToV11().then(function(migV11){return migrateToV12().then(function(migV12){return {v1:migV1,v3:migV3,v4:migV4,v5:migV5,v6:migV6,v7:migV7,v8:migV8,v9:migV9,v10:migV10,v11:migV11,v12:migV12};});});
                 });
                 });
               });
@@ -4458,6 +4538,7 @@ window.DM={
   todaySales:todaySales,
   todayStats:todayStats,
 
+  invNo:invNo, nextInvNo:nextInvNo, migrateToV12:migrateToV12, INV_KEY:INV_KEY,
   S:S, view:view, esc:esc, fmtMoney:fmtMoney, fmtQty:fmtQty, piToInput:piToInput, toPiasters:toPiasters, toNum:toNum,
   q3:q3, today:today, dstr:dstr, uid:uid, toast:toast, modal:modal, go:go, render:render, normalizeDigits:normalizeDigits,
   acc:acc, accName:accName, bal:bal, entry:entry, sale:sale, item:item, box:box, boxBalance:boxBalance, boxName:boxName,
