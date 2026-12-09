@@ -1,12 +1,12 @@
 /* دفتر المحل — Service Worker (النسخة 5)
    التغييرات:
-   - المرحلة 3: كاش daftar-v5 (أعمار الديون والتحصيل وكشف الحساب).
+   - المرحلة 3: كاش daftar-v14 (أعمار الديون والتحصيل وكشف الحساب).
    - التثبيت ميفشلش لو أيقونة أو ملف ناقص: كل ملف بيتحمّل لوحده وأي فشل بيعدّي.
    - مفيش skipWaiting أوتوماتيك، عشان التطبيق يعرض «في تحديث جديد» والزبون يقرر.
    - رسالة SKIP_WAITING من التطبيق بتخلّي النسخة الجديدة تشتغل فورًا. */
 
-var CACHE = 'daftar-v12';
-var CORE = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+var CACHE = 'daftar-v14';
+var CORE = ['./', 'index.html', 'app.js','views.js','style.css', 'acc.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 /* تثبيت: بنحاول نكاش كل ملف، وأي ملف بيفشل مش بيوقف التثبيت */
 self.addEventListener('install', function (e) {
