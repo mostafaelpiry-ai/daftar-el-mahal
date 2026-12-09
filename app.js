@@ -129,6 +129,43 @@ function invNo(kind,n){
   var p=String(n);while(p.length<6)p='0'+p;
   return (kind==='purchase'?'P-':'B-')+p;
 }
+/* آخر سعر شراء لكل صنف: بيتحسب مرة واحدة في أول رسم للشاشة (مش لكل سطر).
+   الأحدث بالتاريخ، ولو نفس اليوم الأحدث إنشاءً. للعرض على الشاشة بس — مفيش أي تأثير على التكلفة ولا القيود. */
+var buyMapCache=null;
+function lastBuyMap(){
+  var map=Object.create(null);
+  var arr=S.purchases||[];
+  for(var i=0;i<arr.length;i++){
+    var p=arr[i];
+    if(!p||!p.lines)continue;
+    var pd=String(p.date||''),pc=Number(p.createdAt)||0;
+    for(var j=0;j<p.lines.length;j++){
+      var l=p.lines[j];
+      if(!l||!l.itemId)continue;
+      var cur=map[l.itemId];
+      if(!cur||pd>cur.date||(pd===cur.date&&pc>=cur.createdAt)){
+        map[l.itemId]={cost:Math.round(Number(l.cost)||0),date:pd,createdAt:pc,
+          supplierId:p.supplierId||'',supplierName:p.supplierName||''};
+      }
+    }
+  }
+  return map;
+}
+var AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function dayMonth(d){
+  var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));
+  if(!m)return '';
+  return Number(m[3])+' '+(AR_MONTHS[Number(m[2])-1]||'');
+}
+/* سطر المعلومات الصغير تحت الصنف: آخر سعر شراء + المورد + التاريخ. بيتخفي من الإعدادات. */
+function buyInfo(itemId){
+  if(S.meta&&S.meta.showBuyInfo===false)return '';
+  if(!buyMapCache)buyMapCache=lastBuyMap();
+  var b=buyMapCache[itemId];
+  if(!b||!(b.cost>0))return '';
+  var who=(!b.supplierName||b.supplierId==='cash-market')?'شراء كاش من السوق':b.supplierName;
+  return '<div class="buyinfo">آخر شراء '+fmtMoney(b.cost)+' ج.م — من: '+esc(who)+(b.date?'، '+dayMonth(b.date):'')+'</div>';
+}
 function nextInvNo(kind){
   var arr=kind==='purchase'?S.purchases:S.sales;
   var m=Number(S.meta&&S.meta[INV_KEY[kind]])||0;
@@ -1230,6 +1267,15 @@ function backupViewBody(){
   var pinOn=!!S.meta.pinHash;
   var ui=uiState();
   var html='';
+  var buyOn=(S.meta.showBuyInfo!==false);
+  html+='<div class="card">'+
+      '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">سطر آخر شراء تحت الصنف</div>'+
+      '<div class="note" style="margin:0 0 8px">بيوريك آخر سعر شراء لكل صنف واسم المورد وتاريخه، تحت اسم الصنف في فاتورة البيع وفاتورة الشراء والمرتجعات. للعرض بس — مبيغيّرش أي حساب ومبيطبعش.</div>'+
+      '<div class="seg">'+
+        '<button data-act="buyInfoToggle" data-id="1" class="'+(buyOn?'on':'')+'">ظاهر</button>'+
+        '<button data-act="buyInfoToggle" data-id="0" class="'+(buyOn?'':'on')+'">مخفي</button>'+
+      '</div>'+
+    '</div>';
   html+='<div class="card">'+
       '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">المظهر</div>'+
       '<div class="note" style="margin:0 0 8px">الوضع الليلي بيريّح العين بالليل، وحجم الخط بيكبّر الكلام في كل الشاشات.</div>'+
@@ -2567,6 +2613,7 @@ function setHeader(){
 }
 function render(){
   var v=view, html='';
+  buyMapCache=null;
   if(v.name==='today')html=todayView();
   else if(v.name==='reports')html=reportsView();
   else if(v.name==='expenses')html=expensesView();
@@ -4029,6 +4076,7 @@ app.addEventListener('click',function(e){
   else if(act==='export')exportData();
   else if(act==='share')shareBackup();
   else if(act==='goBackup')go('backup');
+  else if(act==='buyInfoToggle'){putMeta('showBuyInfo',String(id)!=='0').then(function(){toast(String(id)!=='0'?'سطر آخر شراء ظاهر':'سطر آخر شراء اتخفي');render();});}
   else if(act==='more'){view.limit+=PAGE_SIZE;render();}
   else if(act==='pinSet')startPin('set');
   else if(act==='pinChange')startPin('verify','set');
@@ -4167,6 +4215,7 @@ app.addEventListener('input',function(e){
   if(window.DM_ACC&&t.id==='ojq'){DM_ACC.opsSearch('count',t.value);return;}
   if(window.DM_ACC&&t.id==='oiQty'){DM_ACC.qtySet('in',t.value);return;}
   if(window.DM_ACC&&t.id==='ooQty'){DM_ACC.qtySet('out',t.value);return;}
+  if(window.DM_ACC&&t.id&&t.id.indexOf('qa')===0&&t.id.length>2){DM_ACC.qaSet(t.id.slice(2),t.value);return;}
   if(window.DM_ACC&&t.id==='ocq'){DM_ACC.opsSearch('cust',t.value);return;}
   if(window.DM_ACC&&t.id==='orq'){DM_ACC.opsSearch('ret',t.value);return;}
   if(window.DM_ACC&&t.id&&t.id.indexOf('cj')===0){DM_ACC.countSet(t.id.slice(2),t.value);return;}
@@ -4539,6 +4588,7 @@ window.DM={
   todayStats:todayStats,
 
   invNo:invNo, nextInvNo:nextInvNo, migrateToV12:migrateToV12, INV_KEY:INV_KEY,
+  buyInfo:buyInfo, lastBuyMap:lastBuyMap, dayMonth:dayMonth,
   S:S, view:view, esc:esc, fmtMoney:fmtMoney, fmtQty:fmtQty, piToInput:piToInput, toPiasters:toPiasters, toNum:toNum,
   q3:q3, today:today, dstr:dstr, uid:uid, toast:toast, modal:modal, go:go, render:render, normalizeDigits:normalizeDigits,
   acc:acc, accName:accName, bal:bal, entry:entry, sale:sale, item:item, box:box, boxBalance:boxBalance, boxName:boxName,
