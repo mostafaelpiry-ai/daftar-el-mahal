@@ -255,7 +255,7 @@ function purchasesView(){
 var purDraft=null;
 var formRetMode='credit';
 function purNew(){
-  purDraft={supplierId:'',date:today(),lines:[],mode:'cash',boxId:defaultBoxId(),note:''};
+  purDraft={supplierId:'',date:today(),lines:[],mode:'cash',boxId:defaultBoxId(),note:'',qa:{name:'',cost:'',qty:''}};
 }
 function purLineTotal(l){return Math.round((Number(l.cost)||0)*q3(Number(l.qty)||0));}
 function purTotal(){
@@ -328,7 +328,7 @@ function purFormView(){
     html+=purDraft.lines.map(function(l,i){
       return '<div style="margin-bottom:10px">'+
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+
-          '<div style="font-weight:800;font-size:13px">'+esc(l.name)+'</div>'+
+          '<div style="font-weight:800;font-size:13px">'+esc(l.name)+DM.buyInfo(l.itemId)+'</div>'+
           '<button class="x" data-act="purDel" data-id="'+i+'" aria-label="امسح السطر">✕</button>'+
         '</div>'+
         '<div style="display:flex;gap:8px;margin-top:4px">'+
@@ -343,6 +343,16 @@ function purFormView(){
     '<div class="tplchips">'+S.items.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ar');}).slice(0,80).map(function(it){
       return '<button data-act="purAdd" data-id="'+esc(it.id)+'">'+esc(it.name)+'</button>';
     }).join('')+'</div></div>';
+  var qa=(purDraft.qa||{name:'',cost:'',qty:''});
+  html+='<div class="card"><div style="font-size:13.5px;font-weight:900;margin-bottom:6px">الصنف مش موجود؟ ضيفه من هنا</div>'+
+    '<label class="fld" style="margin-top:0"><span>اسم الصنف</span><input type="text" id="qaName" autocomplete="off" value="'+esc(qa.name||'')+'" placeholder="مثال: كوباية سيراميك"></label>'+
+    '<div style="display:flex;gap:8px">'+
+      '<label class="fld" style="flex:1;margin-top:0"><span>سعر الشراء (جنيه)</span><input type="text" id="qaCost" inputmode="decimal" dir="ltr" style="text-align:right" value="'+esc(qa.cost||'')+'" placeholder="0"></label>'+
+      '<label class="fld" style="flex:1;margin-top:0"><span>الكمية</span><input type="text" id="qaQty" inputmode="decimal" dir="ltr" style="text-align:right" value="'+esc(qa.qty||'')+'" placeholder="0"></label>'+
+    '</div>'+
+    '<button class="btn grey" data-act="purQuickAdd">أضف الصنف للفاتورة</button>'+
+    '<div class="note">لو الاسم موجود عندك في المخزن بنستخدمه هو ونضيفه للفاتورة بدل ما نعمل صنف مكرر. الصنف الجديد بيتسجل في المخزن على طول، والكمية بتدخل المخزن لما تحفظ الفاتورة.</div>'+
+  '</div>';
   var tot=purTotal();
   html+='<div class="card"><div class="kv"><span class="k">إجمالي الفاتورة</span><span class="v">'+fmtMoney(tot)+' ج.م</span></div></div>';
   if(isCashMarket(purDraft.supplierId)){
@@ -368,6 +378,39 @@ function purPickSupView(){
   html+='<button class="btn ghost" data-act="newSup">+ مورد جديد</button>';
   return html;
 }
+/* إضافة صنف من جوه فاتورة الشراء: لو الاسم موجود في المخزن بنستخدمه هو (مفيش صنف مكرر)،
+   ولو مش موجود بنعمله صنف جديد بكمية صفر. الكمية بتدخل المخزن لما الفاتورة تتحفظ زي أي سطر —
+   عشان الكمية متتحسبش مرتين. */
+function purQuickAdd(){
+  if(!purDraft)purNew();
+  purSyncInputs();
+  var nEl=document.getElementById('qaName'),cEl=document.getElementById('qaCost'),qEl=document.getElementById('qaQty');
+  var name=normalizeDigits(String((nEl&&nEl.value)||'')).trim();
+  var cost=Math.max(0,toPiasters(String((cEl&&cEl.value)||'')));
+  var qty=q3(Math.max(0,toNum(String((qEl&&qEl.value)||''))));
+  if(!name){toast('اكتب اسم الصنف');if(nEl)nEl.focus();return;}
+  if(!(qty>0)){toast('اكتب الكمية اللي في الفاتورة');if(qEl)qEl.focus();return;}
+  if(!(cost>0)){toast('اكتب سعر الشراء');if(cEl)cEl.focus();return;}
+  var key=name.toLowerCase();
+  var found=null;
+  for(var i=0;i<S.items.length;i++){
+    if(String(S.items[i].name||'').trim().toLowerCase()===key){found=S.items[i];break;}
+  }
+  var it=found;
+  if(!it){
+    it={id:uid(),name:name,qty:0,price:cost,cost:cost,minQty:0,img:'',createdAt:Date.now(),updatedAt:Date.now()};
+    S.items.push(it);
+    putItem(it);
+  }
+  var line=null;
+  for(var j=0;j<purDraft.lines.length;j++){if(purDraft.lines[j].itemId===it.id){line=purDraft.lines[j];break;}}
+  if(line){line.qty=q3(Number(line.qty)+qty);line.cost=cost;}
+  else purDraft.lines.push({itemId:it.id,name:it.name,qty:qty,cost:cost});
+  purDraft.qa={name:'',cost:'',qty:''};
+  toast(found?'الصنف موجود في المخزن — اتضاف للفاتورة':'الصنف اتضاف للمخزن وللفاتورة');
+  render();
+}
+
 function savePurchase(){
   if(!purDraft)return;
   purSyncInputs();
@@ -450,7 +493,7 @@ function purRetFormView(purId){
     var back=returnedQtyOfPurchase(purId,l.itemId);
     var left=q3(q3(l.qty)-back);
     return '<div style="margin-bottom:12px">'+
-      '<div style="font-weight:800;font-size:13px">'+esc(l.name)+'</div>'+
+      '<div style="font-weight:800;font-size:13px">'+esc(l.name)+DM.buyInfo(l.itemId)+'</div>'+
       '<div style="font-size:11.5px;color:#6b7280;margin:2px 0 4px">اتشترى '+fmtQty(l.qty)+' · رجع '+fmtQty(back)+' · فاضل '+fmtQty(left)+'</div>'+
       '<div style="display:flex;gap:8px">'+
         '<input id="rQty'+i+'" inputmode="decimal" dir="ltr" style="text-align:right;flex:1" placeholder="الكمية الراجعة" value="0">'+
@@ -514,7 +557,7 @@ function sretFormView(saleId){
     var back=returnedQtyOfSale(saleId,l.itemId);
     var left=q3(q3(l.qty)-back);
     return '<div style="margin-bottom:12px">'+
-      '<div style="font-weight:800;font-size:13px">'+esc(l.name)+'</div>'+
+      '<div style="font-weight:800;font-size:13px">'+esc(l.name)+DM.buyInfo(l.itemId)+'</div>'+
       '<div style="font-size:11.5px;color:#6b7280;margin:2px 0 4px">اتباع '+fmtQty(l.qty)+' · رجع '+fmtQty(back)+' · فاضل '+fmtQty(left)+'</div>'+
       '<div style="display:flex;gap:8px">'+
         '<input id="sqQty'+i+'" inputmode="decimal" dir="ltr" style="text-align:right;flex:1" placeholder="الكمية الراجعة" value="0">'+
@@ -1099,6 +1142,7 @@ var ACTS={
   'purAdd':function(i){purSyncInputs();var it=DM.item(i);if(it&&purDraft){purDraft.lines.push({itemId:it.id,name:it.name,qty:1,cost:Number(it.cost)||0});}render();},
   'purDel':function(i){purSyncInputs();if(purDraft)purDraft.lines.splice(Number(i),1);render();},
   'purMode':function(i){purSyncInputs();if(purDraft)purDraft.mode=i;render();},
+  'purQuickAdd':function(){purQuickAdd();},
   'savePurchase':function(){savePurchase();},
   'goPurRet':function(i){formRetMode='credit';go('purRet',i);},
   'savePurRet':function(i){savePurRet(i);},
@@ -1129,6 +1173,7 @@ window.DM_ACC={
   },
   countSet:function(id,v){cntState.vals[id]=v;},
   qtySet:function(kind,v){if(kind==='in')stkIn.qty=v;else stkOut.qty=v;},
+  qaSet:function(k,v){if(!purDraft)purNew();if(!purDraft.qa)purDraft.qa={name:'',cost:'',qty:''};if(k==='Name')purDraft.qa.name=v;else if(k==='Cost')purDraft.qa.cost=v;else if(k==='Qty')purDraft.qa.qty=v;},
   hasUnsaved:function(){
     try{
       if(purDraft&&purDraft.lines&&purDraft.lines.length)return true;
