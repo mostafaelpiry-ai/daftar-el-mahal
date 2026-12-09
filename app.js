@@ -1437,7 +1437,7 @@ var CHART=[
   {code:'4010',name:'مرتجع مبيعات (تخفيض)',type:'revenue'},
   {code:'5000',name:'تكلفة البضاعة المباعة',type:'expense'},
   {code:'5020',name:'تسوية جرد / تالف',type:'expense'},
-  {code:'5030',name:'فروق تكلفة (مرتجعات بعد تغيّر التكلفة)',type:'expense'},
+  {code:'5030',name:'فروق تكلفة وتقريب',type:'expense'},
   {code:'6000',name:'مصروفات تشغيل',type:'expense'}
 ];
 var ACC_CASH='1000', ACC_AR='1100', ACC_INV='1200', ACC_FIXED='1300', ACC_ACCUM='1350',
@@ -1604,7 +1604,7 @@ function trialBalance(){
 function isInRange(d,a,b){return (!a||d>=a)&&(!b||d<=b);}
 /* قائمة الدخل: بترجع البنود واضحة — revSales و revReturns و revOther و netRevenue */
 function incomeStatement(from,to){
-  var revSales=0,revReturns=0,revOther=0,cogs=0,opex=0,adj=0,diff=0;
+  var revSales=0,revReturns=0,revOther=0,cogs=0,opex=0,adj=0,diff=0,diffRet=0,diffRound=0;
   S.journal.forEach(function(j){
     if(!isInRange(j.date,from,to))return;
     (j.lines||[]).forEach(function(l){
@@ -1616,7 +1616,11 @@ function incomeStatement(from,to){
       else if(a.code===ACC_OTHER)revOther+=cr-dr;
       else if(a.code===ACC_COGS)cogs+=dr-cr;
       else if(a.code===ACC_ADJ)adj+=dr-cr;
-      else if(a.code===ACC_DIFF)diff+=dr-cr;
+      else if(a.code===ACC_DIFF){
+        var dnet=dr-cr; diff+=dnet;
+        var dsrc=l.src||((j.ref&&j.ref.t==='return')?'ret':'round');
+        if(dsrc==='ret')diffRet+=dnet; else diffRound+=dnet;
+      }
       else if(a.code===ACC_OPEX)opex+=dr-cr;
     });
   });
@@ -1624,7 +1628,7 @@ function incomeStatement(from,to){
   var rev=netRevenue+revOther;
   return {
     revSales:revSales, revReturns:revReturns, revOther:revOther, netRevenue:netRevenue,
-    rev:rev, cogs:cogs, opex:opex+adj+diff,
+    rev:rev, cogs:cogs, opex:opex+adj+diff, adj:adj, diff:diff, diffRet:diffRet, diffRound:diffRound,
     gross:netRevenue-cogs, net:rev-cogs-opex-adj-diff
   };
 }
@@ -1949,8 +1953,8 @@ function purReturnLines(r){
     diff+=Math.round((cur-Math.round(l.cost||0))*q);
   });
   if(invCr>0)L.push({acc:ACC_INV,credit:invCr});
-  if(diff>0)L.push({acc:ACC_DIFF,debit:diff});
-  else if(diff<0)L.push({acc:ACC_DIFF,credit:-diff});
+  if(diff>0)L.push({acc:ACC_DIFF,debit:diff,src:'ret'});
+  else if(diff<0)L.push({acc:ACC_DIFF,credit:-diff,src:'ret'});
   return L;
 }
 function postPurReturnJournal(r,tx){
@@ -1976,8 +1980,8 @@ function saleReturnLines(r){
   if(invDr>0)L.push({acc:ACC_INV,debit:invDr});
   if(cogsCr>0)L.push({acc:ACC_COGS,credit:cogsCr});
   var diff=invDr-cogsCr;
-  if(diff>0)L.push({acc:ACC_DIFF,credit:diff});
-  else if(diff<0)L.push({acc:ACC_DIFF,debit:-diff});
+  if(diff>0)L.push({acc:ACC_DIFF,credit:diff,src:'ret'});
+  else if(diff<0)L.push({acc:ACC_DIFF,debit:-diff,src:'ret'});
   return L;
 }
 function postSaleReturnJournal(r,tx){
@@ -3098,8 +3102,15 @@ function opsGo(k){
   if(k==='transfer'){go('transfer');return;}
   if(k==='acc'){go('acc');return;}
   if(k==='check'){go('accCheck');return;}
-  if(window.DM_ACC&&DM_ACC.hasAct&&DM_ACC.hasAct('opsCard')){DM_ACC.act('opsCard',k);return;}
-  go('customers');
+  /* أي مفتاح مش معروف أو محرك الشاشات الجديدة مش جاهز: رسالة واضحة ورجوع للعمليات.
+     ممنوع نفتح الزباين بصمت (كان ده بيحصل قبل كده). */
+  var handled=false;
+  try{
+    if(window.DM_ACC&&DM_ACC.hasAct&&DM_ACC.hasAct('opsCard')&&DM_ACC.act)handled=(DM_ACC.act('opsCard',k)!==false);
+  }catch(e){handled=false;}
+  if(handled)return;
+  toast('الشاشة دي مش متاحة، حدّث التطبيق');
+  go('ops');
 }
 function opsView(){
   var g=opsGroups();
@@ -4260,6 +4271,19 @@ tabs.addEventListener('click',function(e){
    13) التشغيل
    ============================================================ */
 
+/* v11: توحيد اسم حساب 5030 لـ «فروق تكلفة وتقريب» — الاسم بس، من غير أي لمس للرصيد ولا للقيود */
+function migrateToV11(){
+  if(S.meta&&S.meta.migratedToV11)return Promise.resolve({migrated:false});
+  var a=acc(ACC_DIFF);
+  if(!a)return putMeta('migratedToV11',true).then(function(){return {migrated:false};});
+  var oldName=a.name;
+  a.name='فروق تكلفة وتقريب';
+  a.desc='الفرق بين سعر الشراء ومتوسط التكلفة + فروق تقريب القروش';
+  return Promise.resolve(putAccount(a))
+    .then(function(){return putMeta('migratedToV11',true);})
+    .then(function(){return {migrated:oldName!=='فروق تكلفة وتقريب',from:oldName,to:a.name};});
+}
+
 function boot(){
   openDB().then(function(d){
     db=d;storageMode='idb';
@@ -4277,7 +4301,9 @@ function boot(){
             return migrateToV7().then(function(migV7){
               return migrateToV8().then(function(migV8){
                 return migrateToV9().then(function(migV9){
-                  return migrateToV10().then(function(migV10){return {v1:migV1,v3:migV3,v4:migV4,v5:migV5,v6:migV6,v7:migV7,v8:migV8,v9:migV9,v10:migV10};});
+                  return migrateToV10().then(function(migV10){
+                  return migrateToV11().then(function(migV11){return {v1:migV1,v3:migV3,v4:migV4,v5:migV5,v6:migV6,v7:migV7,v8:migV8,v9:migV9,v10:migV10,v11:migV11};});
+                });
                 });
               });
             });
