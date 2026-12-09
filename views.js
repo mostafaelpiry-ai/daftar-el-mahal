@@ -470,7 +470,7 @@ function saleView(){
   if(lines.length){
     html+='<div class="card" style="padding:6px 14px">'+
       lines.map(function(l){
-        return '<div class="hrow"><div class="t">'+esc(l.it.name)+'</div>'+
+        return '<div class="hrow"><div class="t">'+esc(l.it.name)+DM.buyInfo(l.it.id)+'</div>'+
           '<input class="lq" data-id="'+esc(l.it.id)+'" inputmode="decimal" dir="ltr" value="'+esc(fmtQty(l.qty))+'">'+
           '<div class="amt" data-amt="'+esc(l.it.id)+'">'+fmtMoney(Math.round(l.it.price*l.qty))+'</div></div>';
       }).join('')+'</div>';
@@ -549,6 +549,7 @@ function saleItemsHtml(){
         (it.img?'<img class="thumb" src="'+esc(it.img)+'" alt="">':'')+
         '<b>'+esc(it.name)+'</b>'+
         '<span>'+fmtMoney(it.price)+' ج.م · متاح '+esc(fmtQty(stock))+'</span>'+
+        DM.buyInfo(it.id)+
       '</div>'+
       '<div class="qty">'+
         (n>0?'<button data-act="saleMinus" data-id="'+esc(it.id)+'" aria-label="قلل">−</button><b dir="ltr">'+n+'</b>':'')+
