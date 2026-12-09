@@ -1397,11 +1397,12 @@ var CHART=[
   {code:'4010',name:'مرتجع مبيعات (تخفيض)',type:'revenue'},
   {code:'5000',name:'تكلفة البضاعة المباعة',type:'expense'},
   {code:'5020',name:'تسوية جرد / تالف',type:'expense'},
+  {code:'5030',name:'فروق تكلفة (مرتجعات بعد تغيّر التكلفة)',type:'expense'},
   {code:'6000',name:'مصروفات تشغيل',type:'expense'}
 ];
 var ACC_CASH='1000', ACC_AR='1100', ACC_INV='1200', ACC_FIXED='1300', ACC_ACCUM='1350',
     ACC_AP='2000', ACC_LOAN='2100', ACC_CAP='3000', ACC_DRAW='3100', ACC_OPEN='3900',
-    ACC_SALES='4000', ACC_SRET='4010', ACC_OTHER='4100', ACC_COGS='5000', ACC_ADJ='5020', ACC_OPEX='6000';
+    ACC_SALES='4000', ACC_SRET='4010', ACC_OTHER='4100', ACC_COGS='5000', ACC_ADJ='5020', ACC_DIFF='5030', ACC_OPEX='6000';
 function acc(code){
   for(var i=0;i<S.accounts.length;i++)if(S.accounts[i].code===code)return S.accounts[i];
   return null;
@@ -1563,7 +1564,7 @@ function trialBalance(){
 function isInRange(d,a,b){return (!a||d>=a)&&(!b||d<=b);}
 /* قائمة الدخل: بترجع البنود واضحة — revSales و revReturns و revOther و netRevenue */
 function incomeStatement(from,to){
-  var revSales=0,revReturns=0,revOther=0,cogs=0,opex=0,adj=0;
+  var revSales=0,revReturns=0,revOther=0,cogs=0,opex=0,adj=0,diff=0;
   S.journal.forEach(function(j){
     if(!isInRange(j.date,from,to))return;
     (j.lines||[]).forEach(function(l){
@@ -1575,6 +1576,7 @@ function incomeStatement(from,to){
       else if(a.code===ACC_OTHER)revOther+=cr-dr;
       else if(a.code===ACC_COGS)cogs+=dr-cr;
       else if(a.code===ACC_ADJ)adj+=dr-cr;
+      else if(a.code===ACC_DIFF)diff+=dr-cr;
       else if(a.code===ACC_OPEX)opex+=dr-cr;
     });
   });
@@ -1582,8 +1584,8 @@ function incomeStatement(from,to){
   var rev=netRevenue+revOther;
   return {
     revSales:revSales, revReturns:revReturns, revOther:revOther, netRevenue:netRevenue,
-    rev:rev, cogs:cogs, opex:opex+adj,
-    gross:netRevenue-cogs, net:rev-cogs-opex-adj
+    rev:rev, cogs:cogs, opex:opex+adj+diff,
+    gross:netRevenue-cogs, net:rev-cogs-opex-adj-diff
   };
 }
 
@@ -1889,24 +1891,56 @@ function postPurchaseJournal(p,tx){
   if(!tx)unpostRef('purchase',p.id);
   return postJournal(p.date,'فاتورة شراء'+(p.supplierName?' — '+p.supplierName:''),'purchase',p.id,lines,tx);
 }
+/* بنود مرتجع المشتريات: المخزون بيتنقص بتكلفته الحالية، والفرق بين سعر الشراء
+   والتكلفة الحالية بيتقيّد في 5030 فروق تكلفة (مش بنلمس تكلفة الصنف). */
+function purReturnLines(r){
+  var L=[];
+  var ap=0,cashIn=0;
+  if(r.refund==='cash')cashIn=r.total;else ap=r.total;
+  if(cashIn>0)L.push({acc:boxAccount(r.boxId||defaultBoxId()),debit:cashIn});
+  if(ap>0)L.push({acc:ACC_AP,debit:ap});
+  var invCr=0,diff=0;
+  (r.lines||[]).forEach(function(l){
+    var it=item(l.itemId);
+    var cur=Math.round(Number(it?it.cost:l.cost)||0);
+    var q=q3(Number(l.qty)||0);
+    invCr+=Math.round(cur*q);
+    diff+=Math.round((cur-Math.round(l.cost||0))*q);
+  });
+  if(invCr>0)L.push({acc:ACC_INV,credit:invCr});
+  if(diff>0)L.push({acc:ACC_DIFF,debit:diff});
+  else if(diff<0)L.push({acc:ACC_DIFF,credit:-diff});
+  return L;
+}
 function postPurReturnJournal(r,tx){
-  var lines=[];
-  if(r.refund==='cash')lines.push({acc:boxAccount(r.boxId||defaultBoxId()),debit:r.total});
-  else lines.push({acc:ACC_AP,debit:r.total});
-  lines.push({acc:ACC_INV,credit:r.total});
+  var lines=purReturnLines(r);
   if(!tx)unpostRef('return',r.id);
   return postJournal(r.date,'مرتجع مشتريات'+(r.supplierName?' — '+r.supplierName:''),'return',r.id,lines,tx);
 }
+/* بنود مرتجع المبيعات: المخزون بيرجع بتكلفته الحالية (عشان 1200 = كمية × تكلفة)،
+   وتكلفة البضاعة المباعة بتتخفض بتكلفة البيعة الأصلية، والفرق في 5030. */
+function saleReturnLines(r){
+  var L=[{acc:ACC_SRET,debit:r.total}];
+  if(r.refund==='cash')L.push({acc:boxAccount(r.boxId||defaultBoxId()),credit:r.total});
+  else L.push({acc:ACC_AR,credit:r.total});
+  var invDr=0,cogsCr=0;
+  (r.lines||[]).forEach(function(l){
+    var it=item(l.itemId);
+    var cur=Math.round(Number(it?it.cost:l.cost)||0);
+    var orig=Math.round(Number(l.cost)||0);
+    var q=q3(Number(l.qty)||0);
+    invDr+=Math.round(cur*q);
+    cogsCr+=Math.round(orig*q);
+  });
+  if(invDr>0)L.push({acc:ACC_INV,debit:invDr});
+  if(cogsCr>0)L.push({acc:ACC_COGS,credit:cogsCr});
+  var diff=invDr-cogsCr;
+  if(diff>0)L.push({acc:ACC_DIFF,credit:diff});
+  else if(diff<0)L.push({acc:ACC_DIFF,debit:-diff});
+  return L;
+}
 function postSaleReturnJournal(r,tx){
-  var lines=[{acc:ACC_SRET,debit:r.total}];
-  if(r.refund==='cash')lines.push({acc:boxAccount(r.boxId||defaultBoxId()),credit:r.total});
-  else lines.push({acc:ACC_AR,credit:r.total});
-  var cost=0;
-  (r.lines||[]).forEach(function(l){cost+=Math.round((Number(l.cost)||0)*q3(Number(l.qty)||0));});
-  if(cost>0){
-    lines.push({acc:ACC_INV,debit:cost});
-    lines.push({acc:ACC_COGS,credit:cost});
-  }
+  var lines=saleReturnLines(r);
   if(!tx)unpostRef('return',r.id);
   return postJournal(r.date,'مرتجع مبيعات'+(r.customerName?' — '+r.customerName:''),'return',r.id,lines,tx);
 }
@@ -4117,6 +4151,7 @@ function boot(){
       });
     });
   }).then(function(migAll){
+    seedChart();
     var mig=migAll.v1, mig3=migAll.v3, mig4=migAll.v4, mig5=migAll.v5, mig6=migAll.v6, mig7=migAll.v7, mig8=migAll.v8, mig9=migAll.v9;
     rebuildIndex();
     applyUi();
@@ -4277,13 +4312,14 @@ window.DM={
   returnedQtyOfPurchase:returnedQtyOfPurchase, returnedQtyOfSale:returnedQtyOfSale,
   delPurchaseAction:delPurchaseAction, delReturnAction:delReturnAction, delSpayAction:delSpayAction,
   buildBackup:buildBackup, downloadBackup:downloadBackup, backupFileName:backupFileName, markBackupDone:markBackupDone,
-  storageMode:function(){return storageMode;}, getDraft:function(){return draft;}, getPendingImg:function(){return pendingImg;}, getBoxFormType:function(){return boxFormType;}, rebuildIndex:rebuildIndex, regenJournal:regenJournal, ICO_OK:ICO_OK, ICO_WARN:ICO_WARN,
+  storageMode:function(){return storageMode;}, migrateToV10:migrateToV10, validateBackup:validateBackup, importData:importData, putMeta:putMeta,  getDraft:function(){return draft;}, getPendingImg:function(){return pendingImg;}, getBoxFormType:function(){return boxFormType;}, rebuildIndex:rebuildIndex, regenJournal:regenJournal, ICO_OK:ICO_OK, ICO_WARN:ICO_WARN,
   accCheckRows:accCheckRows,
   saveMovement:saveMovement, txRun:txRun, unpostRefIn:unpostRefIn, buildJournal:buildJournal,
   invValue:invValue, stockSrcAsk:stockSrcAsk, applyStockMove:applyStockMove, postBoxOpening:postBoxOpening,
   putItem:putItem, putStockMove:putStockMove, putSale:putSale, putEntry:putEntry, putExpense:putExpense,
   putTransfer:putTransfer, putBox:putBox, boxAccount:boxAccount, stockAfterItemSave:stockAfterItemSave,
   ACC_CASH:ACC_CASH, ACC_AR:ACC_AR, ACC_INV:ACC_INV, ACC_AP:ACC_AP, ACC_CAP:ACC_CAP, ACC_OPEN:ACC_OPEN,
+  saleReturnLines:saleReturnLines, purReturnLines:purReturnLines, ACC_DIFF:ACC_DIFF,
   ACC_SALES:ACC_SALES, ACC_SRET:ACC_SRET, ACC_OTHER:ACC_OTHER, ACC_COGS:ACC_COGS, ACC_ADJ:ACC_ADJ, ACC_OPEX:ACC_OPEX
 };
 window.__DM_EXPORTED=1;
