@@ -212,6 +212,9 @@ body.fs3 .hrow .d{font-size:14px;flex:0 0 86px}
   #dmPrint th{background:#eef2ef!important;font-size:12px;border-top:1px solid #888;border-bottom:1px solid #888}
   #dmPrint .c-no{width:28px;text-align:center}
   #dmPrint .c-q,#dmPrint .c-price,#dmPrint .c-amt,#dmPrint .c-d{white-space:nowrap}
+  #dmPrint .c-run{white-space:nowrap;font-weight:800}
+  #dmPrint .ptot .ret{color:#7a1d1d}
+  #dmPrint .ptot .net{margin-top:2px}
   #dmPrint .c-cnt{width:80px;border-right:1px solid #bbb;border-left:1px solid #bbb}
   #dmPrint .ptot{margin-top:12px;margin-right:auto;width:62%;font-size:14px}
   #dmPrint .ptot>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #ddd}
