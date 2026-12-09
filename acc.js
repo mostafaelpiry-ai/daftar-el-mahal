@@ -381,7 +381,7 @@ function savePurchase(){
   var s2=sup(purDraft.supplierId);
   if(isCashMarket(purDraft.supplierId))purDraft.mode='cash';
   var paid=purDraft.mode==='cash'?total:0;
-  var p={id:uid(),date:purDraft.date,supplierId:purDraft.supplierId,supplierName:s2?s2.name:'',
+  var p={id:uid(),no:DM.nextInvNo('purchase'),date:purDraft.date,supplierId:purDraft.supplierId,supplierName:s2?s2.name:'',
     lines:lines.map(function(l){return {itemId:l.itemId,name:l.name,qty:q3(l.qty),cost:Math.round(l.cost)};}),
     total:total,paid:paid,due:total-paid,boxId:(purDraft.mode==='cash'?(DM.getFormBox()||defaultBoxId()):''),
     createdAt:Date.now()};
@@ -405,9 +405,9 @@ function savePurchase(){
   var cdiff=p.total-invAdd;
   if(cdiff>0)jl.push({acc:DM.ACC_DIFF,debit:cdiff,src:'round'});
   else if(cdiff<0)jl.push({acc:DM.ACC_DIFF,credit:-cdiff,src:'round'});
-  DM.saveMovement({stores:['purchases'],records:[{store:'purchases',obj:p}],itemQty:qtyUp,
+  DM.saveMovement({stores:['purchases','meta'],records:[{store:'purchases',obj:p},{store:'meta',obj:{k:DM.INV_KEY.purchase,v:p.no}}],itemQty:qtyUp,
     refType:'purchase',refId:p.id,date:p.date,memo:'فاتورة شراء'+(p.supplierName?' — '+p.supplierName:''),
-    lines:jl,memory:function(){S.purchases.push(p);}
+    lines:jl,memory:function(){S.purchases.push(p);S.meta[DM.INV_KEY.purchase]=p.no;}
   }).then(function(){
     if(p.boxId)setLastBox(p.boxId);
     purDraft=null;
@@ -423,6 +423,7 @@ function purDetailView(id){
   if(!p)return '<div class="empty">الفاتورة مش موجودة</div>';
   var rets=S.returns.filter(function(r){return r.kind==='purchase'&&r.purchaseId===id;});
   var html='<div class="card">'+
+    (p.no?'<div class="kv"><span class="k">رقم الفاتورة</span><span class="v" dir="ltr">'+DM.invNo('purchase',p.no)+'</span></div>':'')+
     '<div class="kv"><span class="k">المورد</span><span class="v">'+esc(p.supplierName||'—')+'</span></div>'+
     '<div class="kv"><span class="k">التاريخ</span><span class="v" dir="ltr">'+dstr(p.date)+'</span></div>'+
     (p.lines||[]).map(function(l){
@@ -836,15 +837,15 @@ function saveStockIn(){
   var pur=null;
   if(stkIn.src==='supplier'){
     var sp=sup(stkIn.supplierId);
-    pur={id:'sm-'+mv.id,kind:'stockin',date:mv.date,supplierId:stkIn.supplierId,supplierName:sp?sp.name:'',
+    pur={id:'sm-'+mv.id,no:DM.nextInvNo('purchase'),kind:'stockin',date:mv.date,supplierId:stkIn.supplierId,supplierName:sp?sp.name:'',
       lines:[{itemId:it.id,name:it.name,qty:q,cost:cost}],total:val,paid:0,due:val,boxId:'',createdAt:Date.now()};
   }
   var stores=['stockmoves'];
-  if(pur)stores.push('purchases');
-  saveMovement({stores:stores,records:(pur?[{store:'purchases',obj:pur}]:[]).concat([{store:'stockmoves',obj:mv}]),
+  if(pur){stores.push('purchases');stores.push('meta');}
+  saveMovement({stores:stores,records:(pur?[{store:'purchases',obj:pur},{store:'meta',obj:{k:DM.INV_KEY.purchase,v:pur.no}}]:[]).concat([{store:'stockmoves',obj:mv}]),
     itemQty:[{itemId:it.id,delta:q,cost:newCost}],
     refType:'stock',refId:mv.id,date:mv.date,memo:'إذن إضافة — '+it.name,lines:lines,
-    memory:function(){S.stockmoves.push(mv);if(pur)S.purchases.push(pur);}
+    memory:function(){S.stockmoves.push(mv);if(pur){S.purchases.push(pur);S.meta[DM.INV_KEY.purchase]=pur.no;}}
   }).then(function(){
     toast('إذن الإضافة اتسجل');
     stkIn={itemId:null,q:'',qty:'',cost:'',src:'cash',boxId:'',supplierId:''};
