@@ -76,6 +76,46 @@ window.addEventListener('appinstalled',function(){
 /* الحالة في الذاكرة — بتتحمّل مرة واحدة من التخزين */
 var S={shop:'المحل',customers:[],entries:[],items:[],sales:[],expenses:[],drawer:[],boxes:[],transfers:[],accounts:[],journal:[],suppliers:[],purchases:[],returns:[],spayments:[],stockmoves:[],meta:{}};
 var view={name:'ops',id:null,q:'',limit:PAGE_SIZE,age:'all',sort:'amt',expCat:'أخرى',month:''};
+/* توجيه بتاريخ المتصفح: بنحط «فخ» واحد في تاريخ المتصفح، وكل رجوع بيستهلكه
+   ويرجع للشاشة اللي قبلها ويعيد تسليحه. لما نكون في «العمليات» مفيش فخ،
+   فالرجوع بيخرج من التطبيق زي أي صفحة عادية. */
+var navStack=[], navTrapArmed=false, navGuardBypass=false, navFromPop=false;
+function armTrap(){
+  if(navTrapArmed)return;
+  try{history.pushState({app:1},'');navTrapArmed=true;}catch(e){}
+}
+function unsavedNow(){
+  try{
+    if(view.name==='sale'&&draft&&draft.lines&&draft.lines.length)return true;
+    if(window.DM_ACC&&DM_ACC.hasUnsaved&&DM_ACC.hasUnsaved())return true;
+  }catch(e){}
+  return false;
+}
+function showView(v){
+  navFromPop=true;navGuardBypass=true;
+  go(v.v,v.i);
+  navGuardBypass=false;navFromPop=false;
+}
+window.addEventListener('popstate',function(){
+  if(!navTrapArmed)return;
+  navTrapArmed=false;
+  if(unsavedNow()&&navStack.length){
+    armTrap();
+    modal('فيه بيانات متكتبة','لو رجعت هتضيع اللي كتبته في الشاشة دي. تحب تكمّل ولا تسيبها؟',
+      [{label:'سيبها وارجع',fn:function(){
+          var p=navStack.pop();
+          showView(p);
+          if(navStack.length)armTrap();
+        }},
+       {label:'كمّل فيها',style:'ghost',fn:function(){}}]);
+    return;
+  }
+  if(navStack.length){
+    var prev=navStack.pop();
+    showView(prev);
+    if(navStack.length)armTrap();
+  }
+});
 var run={list:[],i:0,tone:'soft'};   /* شاشة تذكير المتأخرين */
 var storageMode='idb';   /* 'idb' أو 'local' */
 var db=null;
@@ -1699,6 +1739,7 @@ function stockMoveLines(mv){
 function applyStockMove(mv){
   var it=item(mv.itemId);
   if(!it)return Promise.resolve(false);
+  var val=Math.round(q3(mv.qty)*(Number(mv.cost)||0));
   var lines=stockMoveLines(mv);
   var newQty=q3((Number(it.qty)||0)+(mv.dir==='in'?q3(mv.qty):-q3(mv.qty)));
   /* زيادة على حساب مورد: بنسجلها كفاتورة شراء (بدون قيد تاني) عشان رصيد المورد يظهر صح */
@@ -2434,7 +2475,7 @@ function exportCsv(kind){
    ============================================================ */
 
 function setHeader(){
-  var v=view, title='دفتر المحل', sub='', root=(v.name==='today'||v.name==='customers'||v.name==='stock'||v.name==='backup');
+  var v=view, title='دفتر المحل', sub='', root=(v.name==='today'||v.name==='customers'||v.name==='stock'||v.name==='backup'||v.name==='ops');
   if(v.name==='today'){title='النهارده';sub=dstr(today());}
   else if(v.name==='reports'){title='تقارير الشهر';sub=monthLabel(view.month||thisMonth());}
   else if(v.name==='expenses'){title='المصروفات';sub=S.expenses.length+' مصروف';}
@@ -2484,6 +2525,12 @@ function setHeader(){
   else if(v.name==='saleDetail'){title='فاتورة';}
   else if(v.name==='newItem'){title='صنف جديد';}
   else if(v.name==='editItem'){title='تعديل صنف';}
+  else if(v.name==='stockIn'){title='إذن إضافة';sub='بضاعة داخلة المخزن';}
+  else if(v.name==='stockOut'){title='إذن صرف / تالف';sub='بضاعة خارجة من غير بيع';}
+  else if(v.name==='countSheet'){title='جرد المخزن';sub='القيد على الفرق بس';}
+  else if(v.name==='retPick'){title='اختار فاتورة';sub='مرتجع بيع أو شراء';}
+  else if(v.name==='collectPick'){title='تحصيل من زبون';sub='اختار الزبون الأول';}
+  else if(v.name==='accCheck'){title='فحص الأرصدة';sub='كل خزنة = حسابها';}
   else if(v.name==='backup'){title='إعدادات';sub='الرسائل والنسخة الاحتياطية';}
   hTitle.textContent=title;
   hSub.textContent=sub;
@@ -2492,7 +2539,8 @@ function setHeader(){
   var todayNames={today:1,reports:1,expenses:1,expense:1,acc:1,accList:1,trial:1,income:1,opening:1,manual:1,balance:1,cashflow:1,itemsAna:1,suggest:1,boxes:1};
   var stockNames={stock:1,newItem:1,editItem:1,suppliers:1,supForm:1,supAcc:1,supPay:1,purchases:1,pur:1,purDetail:1,purRet:1,pickSup:1};
   var saleNames={drawer:1,sale:1,quickItem:1,pickCust:1,saleDone:1,sales:1,saleDetail:1,sret:1};
-  var tab=todayNames[v.name]?'today':(stockNames[v.name]?'stock':(v.name==='backup'?'backup':(saleNames[v.name]?'sale':'customers')));
+  var opsNames={ops:1,stockIn:1,stockOut:1,countSheet:1,retPick:1,collectPick:1};
+  var tab=opsNames[v.name]?'ops':(todayNames[v.name]?'today':(stockNames[v.name]?'stock':(v.name==='backup'?'backup':(saleNames[v.name]?'sale':'customers'))));
   Array.prototype.forEach.call(tabs.querySelectorAll('button'),function(b){
     if(b.getAttribute('data-tab')==='install')b.style.display=isStandalone()?'none':'';
     b.classList.toggle('on',b.getAttribute('data-tab')===tab);
@@ -2544,12 +2592,25 @@ function render(){
   setHeader();
 }
 function go(name,id){
+  var prevName=view.name, prevId=view.id||null;
+  if(!navGuardBypass&&name!==view.name&&unsavedNow()){
+    var _n=name,_i=id||null;
+    modal('فيه بيانات متكتبة','لو سبت الشاشة دي هتضيع اللي كتبته فيها. تحب تكمّل ولا تسيبها؟',
+      [{label:'سيبها وارجع',fn:function(){navGuardBypass=true;go(_n,_i);navGuardBypass=false;}},
+       {label:'كمّل فيها',style:'ghost',fn:function(){}}]);
+    return;
+  }
   view.name=name;
   view.id=id||null;
   if(name!=='customers')view.limit=PAGE_SIZE;
   if(name==='sale'&&!draft)draftNew();
   render();
   window.scrollTo(0,0);
+  if(navFromPop)return;
+  var same=(name===prevName&&(id||null)===prevId);
+  if(name==='ops')navStack=[];
+  else if(!same)navStack.push({v:prevName,i:prevId});
+  if(navStack.length)armTrap();
 }
 
 /* ============================================================
@@ -3028,18 +3089,17 @@ function opsGroups(){
   ];
 }
 function opsGo(k){
-  if(k==='sale'){draftNew();go('sale');}
-  else if(k==='sret'){go('sales');}
-  else if(k==='pur'){if(window.DM_ACC&&DM_ACC.act)DM_ACC.act('goPurNew');else go('pur');}
-  else if(k==='pret'){go('purchases');}
-  else if(k==='sup'){go('suppliers');}
-  else if(k==='stockIn'){go('newItem');}
-  else if(k==='stockOut'||k==='count'){go('stock');}
-  else if(k==='collect'){go('customers');}
-  else if(k==='expense'){go('expense');}
-  else if(k==='transfer'){go('transfer');}
-  else if(k==='acc'){go('acc');}
-  else if(k==='check'){go('accCheck');}
+  /* التوجيه المركزي: أي كارت في صفحة العمليات بيمر من هنا.
+     الشاشات الجديدة (إذن إضافة / إذن صرف / جرد / اختيار فاتورة / تحصيل) في acc.js. */
+  if(k==='sale'){draftNew();go('sale');return;}
+  if(k==='pur'){if(window.DM_ACC&&DM_ACC.act)DM_ACC.act('goPurNew');else go('pur');return;}
+  if(k==='sup'){go('suppliers');return;}
+  if(k==='expense'){go('expense');return;}
+  if(k==='transfer'){go('transfer');return;}
+  if(k==='acc'){go('acc');return;}
+  if(k==='check'){go('accCheck');return;}
+  if(window.DM_ACC&&DM_ACC.hasAct&&DM_ACC.hasAct('opsCard')){DM_ACC.act('opsCard',k);return;}
+  go('customers');
 }
 function opsView(){
   var g=opsGroups();
@@ -4072,6 +4132,14 @@ app.addEventListener('keydown',function(e){
 app.addEventListener('input',function(e){
   var t=e.target;
   if(!t)return;
+  if(window.DM_ACC&&t.id==='oiq'){DM_ACC.opsSearch('in',t.value);return;}
+  if(window.DM_ACC&&t.id==='ooq'){DM_ACC.opsSearch('out',t.value);return;}
+  if(window.DM_ACC&&t.id==='ojq'){DM_ACC.opsSearch('count',t.value);return;}
+  if(window.DM_ACC&&t.id==='oiQty'){DM_ACC.qtySet('in',t.value);return;}
+  if(window.DM_ACC&&t.id==='ooQty'){DM_ACC.qtySet('out',t.value);return;}
+  if(window.DM_ACC&&t.id==='ocq'){DM_ACC.opsSearch('cust',t.value);return;}
+  if(window.DM_ACC&&t.id==='orq'){DM_ACC.opsSearch('ret',t.value);return;}
+  if(window.DM_ACC&&t.id&&t.id.indexOf('cj')===0){DM_ACC.countSet(t.id.slice(2),t.value);return;}
   if(t.id==='q'){
     view.q=t.value;
     view.limit=PAGE_SIZE;
@@ -4158,6 +4226,7 @@ hBack.addEventListener('click',function(){
   else if(v.name==='drawer')go('today');
   else if(v.name==='boxes')go('backup');
   else if(v.name==='boxForm')go('boxes');
+  else if(v.name==='stockIn'||v.name==='stockOut'||v.name==='countSheet'||v.name==='retPick'||v.name==='collectPick')go('ops');
   else if(v.name==='transfer')go('boxes');
   else if(v.name==='acc'||v.name==='accList'||v.name==='trial'||v.name==='income'||v.name==='opening'||v.name==='manual')go('reports');
   else if(v.name==='saleDone')go('customers');
@@ -4171,11 +4240,15 @@ hBack.addEventListener('click',function(){
   else go('customers');
 });
 
+var hTitleEl=document.getElementById('hTitle');
+if(hTitleEl){hTitleEl.style.cursor='pointer';hTitleEl.addEventListener('click',function(){go('ops');});}
+
 tabs.addEventListener('click',function(e){
   var b=e.target.closest('[data-tab]');
   if(!b)return;
   var t=b.getAttribute('data-tab');
-  if(t==='today')go('today');
+  if(t==='ops')go('ops');
+  else if(t==='today')go('today');
   else if(t==='customers')go('customers');
   else if(t==='sale')go('sale');
   else if(t==='stock')go('stock');
