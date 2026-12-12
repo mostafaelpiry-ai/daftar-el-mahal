@@ -470,7 +470,7 @@ function saleView(){
   if(lines.length){
     html+='<div class="card" style="padding:6px 14px">'+
       lines.map(function(l){
-        return '<div class="hrow"><div class="t">'+esc(l.it.name)+DM.buyInfo(l.it.id)+'</div>'+
+        return '<div class="hrow"><div class="t">'+esc(l.it.name)+(l.it.unit?' <span style="font-size:11px;color:#6b7280">('+esc(l.it.unit)+')</span>':'')+DM.buyInfo(l.it.id)+'</div>'+
           '<input class="lq" data-id="'+esc(l.it.id)+'" inputmode="decimal" dir="ltr" value="'+esc(fmtQty(l.qty))+'">'+
           '<div class="amt" data-amt="'+esc(l.it.id)+'">'+fmtMoney(Math.round(l.it.price*l.qty))+'</div></div>';
       }).join('')+'</div>';
@@ -548,7 +548,7 @@ function saleItemsHtml(){
       '<div class="ln" role="button" tabindex="0" aria-label="ضيف '+esc(it.name)+'" data-act="salePlus" data-id="'+esc(it.id)+'">'+
         (it.img?'<img class="thumb" src="'+esc(it.img)+'" alt="">':'')+
         '<b>'+esc(it.name)+'</b>'+
-        '<span>'+fmtMoney(it.price)+' ج.م · متاح '+esc(fmtQty(stock))+'</span>'+
+        '<span>'+fmtMoney(it.price)+' ج.م · متاح '+esc(fmtQty(stock))+(it.unit?' '+esc(it.unit):'')+'</span>'+
         DM.buyInfo(it.id)+
       '</div>'+
       '<div class="qty">'+
@@ -575,6 +575,12 @@ function itemForm(id){
       '</div>'+
       '<div class="note" style="margin-top:6px">الصورة بتتصغّر على الموبايل قبل ما تتخزن، عشان تفتكر الصنف بسرعة.</div>'+
       '<label class="fld"><span>اسم الصنف</span><input type="text" id="iName" value="'+esc(it?it.name:'')+'" placeholder="مثال: كوباية سيراميك"></label>'+
+      '<label class="fld"><span>وحدة القياس — اختياري</span><select id="iUnit">'+
+        ['','قطعة','كيلو','متر','لتر','علبة','كرتونة','شوال','جرام'].map(function(u){
+          var cur=it&&it.unit?it.unit:'';
+          return '<option value="'+esc(u)+'"'+(u===cur?' selected':'')+'>'+(u?esc(u):'من غير وحدة')+'</option>';
+        }).join('')+
+      '</select></label>'+
       '<label class="fld"><span>الكمية في المخزن</span><input type="text" id="iQty" inputmode="decimal" dir="ltr" style="text-align:right" value="'+(it?esc(fmtQty(it.qty)):'0')+'" placeholder="0"></label>'+
       '<label class="fld"><span>سعر البيع (جنيه)</span><input type="text" id="iPrice" inputmode="decimal" dir="ltr" style="text-align:right" value="'+(it?piToInput(it.price):'0')+'"></label>'+
       '<label class="fld"><span>سعر التكلفة (جنيه) — اختياري</span><input type="text" id="iCost" inputmode="decimal" dir="ltr" style="text-align:right" value="'+(it?piToInput(it.cost||0):'0')+'" placeholder="0"></label>'+
@@ -754,15 +760,15 @@ function accountsListView(){
 function trialView(){
   var tb=trialBalance();
   var rows=tb.rows.map(function(r){
-    return '<div class="hrow"><div class="d" style="flex:0 0 58px" dir="ltr">'+esc(r.code)+'</div>'+
-      '<div class="t">'+esc(r.name)+'</div>'+
-      '<div class="amt pay" style="flex:0 0 78px">'+fmtMoney(r.debit)+'</div>'+
-      '<div class="amt debt" style="flex:0 0 78px">'+fmtMoney(r.credit)+'</div></div>';
+    return '<div class="hrow" style="align-items:flex-start"><div class="d" style="flex:0 0 46px" dir="ltr">'+esc(r.code)+'</div>'+
+      '<div class="t" style="white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;font-size:12.5px;font-weight:800">'+esc(r.name)+'</div>'+
+      '<div class="amt pay" style="flex:0 0 70px">'+(r.debit?fmtMoney(r.debit):'—')+'</div>'+
+      '<div class="amt debt" style="flex:0 0 70px">'+(r.credit?fmtMoney(r.credit):'—')+'</div></div>';
   }).join('');
   return '<div class="card">'+
-      '<div class="hrow" style="font-weight:900"><div class="d" style="flex:0 0 58px">كود</div><div class="t">الحساب</div><div class="amt" style="flex:0 0 78px">مدين</div><div class="amt" style="flex:0 0 78px">دائن</div></div>'+
+      '<div class="hrow" style="font-weight:900"><div class="d" style="flex:0 0 46px">كود</div><div class="t">الحساب</div><div class="amt" style="flex:0 0 70px">مدين</div><div class="amt" style="flex:0 0 70px">دائن</div></div>'+
       rows+
-      '<div class="hrow" style="font-weight:900"><div class="d" style="flex:0 0 58px"></div><div class="t">الإجمالي</div><div class="amt pay" style="flex:0 0 78px">'+fmtMoney(tb.debit)+'</div><div class="amt debt" style="flex:0 0 78px">'+fmtMoney(tb.credit)+'</div></div>'+
+      '<div class="hrow" style="font-weight:900"><div class="d" style="flex:0 0 46px"></div><div class="t">الإجمالي</div><div class="amt pay" style="flex:0 0 70px">'+fmtMoney(tb.debit)+'</div><div class="amt debt" style="flex:0 0 70px">'+fmtMoney(tb.credit)+'</div></div>'+
     '</div>'+
     '<div class="card"><div class="kv"><span class="k">الفرق</span><span class="v">'+fmtMoney(tb.debit-tb.credit)+' ج.م</span></div>'+
     '<div class="note" style="margin:0">'+(tb.balanced?'الميزان متوازن: مجموع المدين = مجموع الدائن.':'فيه فرق — غالبًا قيد يدوي اتكتب غلط أو حركة قديمة مش متقيدة.')+'</div></div>';
