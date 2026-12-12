@@ -23,17 +23,72 @@ var MAP={
 };
 
 function shortNo(id){return String(id||'').slice(-6).toUpperCase();}
+/* المبلغ بالحروف — مصري بسيط */
+var W_ONES=['','واحد','اتنين','تلاتة','أربعة','خمسة','ستة','سبعة','تمانية','تسعة'];
+var W_TEENS=['عشرة','حداشر','اتناشر','تلاتاشر','أربعتاشر','خمستاشر','ستاشر','سبعتاشر','تمنتاشر','تسعتاشر'];
+var W_TENS=['','عشرة','عشرين','تلاتين','أربعين','خمسين','ستين','سبعين','تمانين','تسعين'];
+var W_HUND=['','مية','ميتين','تلتمية','ربعمية','خمسمية','ستمية','سبعمية','تمنمية','تسعمية'];
+function wHund(n){
+  var out=[],h=Math.floor(n/100),r=n%100;
+  if(h)out.push(W_HUND[h]);
+  if(r){
+    if(r<10)out.push(W_ONES[r]);
+    else if(r<20)out.push(W_TEENS[r-10]);
+    else{var t=Math.floor(r/10),o=r%10;out.push(o?(W_ONES[o]+' و'+W_TENS[t]):W_TENS[t]);}
+  }
+  return out.join(' و');
+}
+function wScale(n,one,two,many){
+  if(!n)return '';
+  if(n===1)return one;
+  if(n===2)return two;
+  if(n<=10)return wHund(n)+' '+many;
+  return wHund(n)+' '+one;
+}
+function arWords(pi){
+  pi=Math.max(0,Math.round(Number(pi)||0));
+  var g=Math.floor(pi/100),c=pi%100;
+  var mil=Math.floor(g/1000000),th=Math.floor((g%1000000)/1000),rest=g%1000;
+  var parts=[];
+  if(mil)parts.push(wScale(mil,'مليون','مليونين','ملايين'));
+  if(th)parts.push(wScale(th,'ألف','ألفين','آلاف'));
+  if(rest)parts.push(wHund(rest));
+  var t=parts.join(' و')||'صفر';
+  var out=t+' جنيه';
+  if(c)out+=' و'+wHund(c)+' قرش';
+  return out;
+}
+function timeOf(ts){
+  if(!ts)return '';
+  var d=new Date(Number(ts));
+  if(isNaN(d.getTime()))return '';
+  var h=d.getHours(),m=d.getMinutes();
+  var ap=h<12?'ص':'م';
+  var hh=h%12;if(!hh)hh=12;
+  return hh+':'+(m<10?'0':'')+m+' '+ap;
+}
+function shopContact(){
+  var ph=(S.meta&&S.meta.shopPhone)||'';
+  var ad=(S.meta&&S.meta.shopAddr)||'';
+  var out=[];
+  if(ph)out.push('ت: '+ph);
+  if(ad)out.push(ad);
+  return out.length?'<div class="pcontact">'+esc(out.join(' · '))+'</div>':'';
+}
+function unitTxt(l){return l&&l.unit?' '+esc(l.unit):'';}
 function money(n){return fmtMoney(n)+' ج.م';}
 
 /* ---------- محتوى كل ورقة ---------- */
 function saleBody(s){
   var rows=(s.lines||[]).map(function(l,i){
     return '<tr><td class="c-no">'+(i+1)+'</td><td class="c-nm">'+esc(l.name)+'</td>'+
-      '<td class="c-q">'+esc(fmtQty(l.qty))+'</td><td class="c-price">'+fmtMoney(l.price)+'</td>'+
+      '<td class="c-q">'+esc(fmtQty(l.qty))+unitTxt(l)+'</td><td class="c-price">'+fmtMoney(l.price)+'</td>'+
       '<td class="c-amt">'+fmtMoney(l.price*l.qty)+'</td></tr>';
   }).join('');
-  var meta='<div class="pmeta"><div>الزبون: <b>'+esc(s.customerName||'زبون نقدي')+'</b></div>'+
-    '<div>تاريخ الفاتورة: <b>'+dstr(s.date)+'</b></div></div>';
+  var cu=s.customerId?DM.cust(s.customerId):null;
+  var meta='<div class="pmeta"><div>الزبون: <b>'+esc(s.customerName||'زبون نقدي')+'</b>'+
+    (cu&&cu.phone?' · '+esc(cu.phone):'')+'</div>'+
+    '<div>تاريخ الفاتورة: <b>'+dstr(s.date)+'</b>'+(s.createdAt?' · الوقت: '+timeOf(s.createdAt):'')+'</div></div>';
   var rets=(S.returns||[]).filter(function(r){return r.kind==='sale'&&r.saleId===s.id;}).sort(function(a,z){
     var d=String(a.date||'').localeCompare(String(z.date||''));return d!==0?d:((a.createdAt||0)-(z.createdAt||0));});
   var retTotal=0;
@@ -43,7 +98,9 @@ function saleBody(s){
     (s.paid>0?'<div><span>المدفوع</span><b>'+money(s.paid)+'</b></div>':'')+
     (s.due>0?'<div><span>الباقي آجل</span><b>'+money(s.due)+'</b></div>':'')+
     retRows+
-    (rets.length?'<div class="g net"><span>الصافي بعد المرتجع</span><b>'+money(s.total-retTotal)+'</b></div>':'')+'</div>';
+    (rets.length?'<div class="g net"><span>الصافي بعد المرتجع</span><b>'+money(s.total-retTotal)+'</b></div>':'')+'</div>'+
+    '<div class="pwords">فقط '+esc(arWords(s.total-retTotal))+' لا غير</div>'+
+    '<div class="psig"><span>توقيع المستلم: ..............................</span><span>عدد الأصناف: '+((s.lines||[]).length)+'</span></div>';
   return meta+'<table><thead><tr><th class="c-no">#</th><th class="c-nm">الصنف</th><th class="c-q">الكمية</th>'+
     '<th class="c-price">السعر</th><th class="c-amt">الإجمالي</th></tr></thead><tbody>'+rows+'</tbody></table>'+tot;
 }
@@ -51,14 +108,15 @@ function purLine(l){return Math.round((Number(l.cost)||0)*DM.q3(Number(l.qty)||0
 function purBody(p){
   var rows=(p.lines||[]).map(function(l,i){
     return '<tr><td class="c-no">'+(i+1)+'</td><td class="c-nm">'+esc(l.name)+'</td>'+
-      '<td class="c-q">'+esc(fmtQty(l.qty))+'</td><td class="c-price">'+esc(DM.piToInput(l.cost))+'</td>'+
+      '<td class="c-q">'+esc(fmtQty(l.qty))+unitTxt(l)+'</td><td class="c-price">'+esc(DM.piToInput(l.cost))+'</td>'+
       '<td class="c-amt">'+fmtMoney(purLine(l))+'</td></tr>';
   }).join('');
   var meta='<div class="pmeta"><div>المورد: <b>'+esc(p.supplierName||'—')+'</b></div>'+
     '<div>تاريخ الفاتورة: <b>'+dstr(p.date)+'</b></div></div>';
   var tot='<div class="ptot"><div class="g"><span>الإجمالي</span><b>'+money(p.total)+'</b></div>'+
     (p.paid>0?'<div><span>مدفوع كاش</span><b>'+money(p.paid)+'</b></div>':'')+
-    (p.due>0?'<div><span>آجل على المورد</span><b>'+money(p.due)+'</b></div>':'')+'</div>';
+    (p.due>0?'<div><span>آجل على المورد</span><b>'+money(p.due)+'</b></div>':'')+'</div>'+
+    '<div class="pwords">فقط '+esc(arWords(p.total))+' لا غير</div>';
   return meta+'<table><thead><tr><th class="c-no">#</th><th class="c-nm">الصنف</th><th class="c-q">الكمية</th>'+
     '<th class="c-price">سعر الوحدة</th><th class="c-amt">الإجمالي</th></tr></thead><tbody>'+rows+'</tbody></table>'+tot;
 }
@@ -133,9 +191,9 @@ function build(mode){
   else body=cloneBody();
   var info=docInfo(v);
   var receipt=(mode==='receipt'&&m.receipt);
-  var html='<div class="phead"><div class="pshop">'+esc(S.shop||'المحل')+'</div>'+
+  var html='<div class="phead"><div class="pshop">'+esc(S.shop||'المحل')+'</div>'+shopContact()+
     '<div class="ptitle">'+esc(info.title)+'</div>'+
-    '<div class="pinfo"><span>تاريخ الطباعة: '+dstr(DM.today())+'</span>'+(info.no?'<span>'+esc(info.no)+'</span>':'')+'</div></div>'+
+    '<div class="pinfo"><span>تاريخ الطباعة: '+dstr(DM.today())+' '+timeOf(Date.now())+'</span>'+(info.no?'<span>'+esc(info.no)+'</span>':'')+'</div></div>'+
     body+
     '<div class="pfoot">'+(v.name==='saleDetail'||v.name==='saleDone'?'شكراً لتعاملكم معانا · ':'')+'اتطبع من دفتر المحل · '+dstr(DM.today())+'</div>';
   return {html:html,receipt:receipt};
