@@ -38,7 +38,7 @@ function saleBody(s){
     var d=String(a.date||'').localeCompare(String(z.date||''));return d!==0?d:((a.createdAt||0)-(z.createdAt||0));});
   var retTotal=0;
   var retRows=rets.map(function(r){retTotal+=Math.round(Number(r.total)||0);
-    return '<div class="ret"><span>مرتجع بتاريخ '+dstr(r.date)+'</span><b>-'+money(r.total)+'</b></div>';}).join('');
+    return '<div class="ret"><span>مرتجع بتاريخ '+dstr(r.date)+'</span><b><span dir="ltr">-'+fmtMoney(r.total)+'</span> ج.م</b></div>';}).join('');
   var tot='<div class="ptot"><div class="g"><span>الإجمالي</span><b>'+money(s.total)+'</b></div>'+
     (s.paid>0?'<div><span>المدفوع</span><b>'+money(s.paid)+'</b></div>':'')+
     (s.due>0?'<div><span>الباقي آجل</span><b>'+money(s.due)+'</b></div>':'')+
@@ -161,10 +161,10 @@ function run(mode){
     var hmm=120;
     try{
       var cs=box.style;cs.display='block';cs.position='absolute';cs.visibility='hidden';cs.width='72mm';cs.fontSize='11px';
-      hmm=Math.ceil(box.getBoundingClientRect().height*25.4/96)+14;
+      hmm=Math.ceil(box.getBoundingClientRect().height*25.4/96)+18;
       cs.display='';cs.position='';cs.visibility='';cs.width='';cs.fontSize='';
     }catch(e){}
-    hmm=Math.max(60,Math.min(1500,hmm));
+    hmm=Math.max(90,Math.min(1500,hmm));
     st.textContent='@page{size:80mm '+hmm+'mm;margin:3mm}';
     document.head.appendChild(st);
   }
