@@ -405,7 +405,7 @@ function purQuickAdd(){
   var line=null;
   for(var j=0;j<purDraft.lines.length;j++){if(purDraft.lines[j].itemId===it.id){line=purDraft.lines[j];break;}}
   if(line){line.qty=q3(Number(line.qty)+qty);line.cost=cost;}
-  else purDraft.lines.push({itemId:it.id,name:it.name,qty:qty,cost:cost});
+  else purDraft.lines.push({itemId:it.id,name:it.name,qty:qty,cost:cost,unit:it.unit||''});
   purDraft.qa={name:'',cost:'',qty:''};
   toast(found?'الصنف موجود في المخزن — اتضاف للفاتورة':'الصنف اتضاف للمخزن وللفاتورة');
   render();
@@ -425,7 +425,7 @@ function savePurchase(){
   if(isCashMarket(purDraft.supplierId))purDraft.mode='cash';
   var paid=purDraft.mode==='cash'?total:0;
   var p={id:uid(),no:DM.nextInvNo('purchase'),date:purDraft.date,supplierId:purDraft.supplierId,supplierName:s2?s2.name:'',
-    lines:lines.map(function(l){return {itemId:l.itemId,name:l.name,qty:q3(l.qty),cost:Math.round(l.cost)};}),
+    lines:lines.map(function(l){return {itemId:l.itemId,name:l.name,qty:q3(l.qty),cost:Math.round(l.cost),unit:l.unit||''};}),
     total:total,paid:paid,due:total-paid,boxId:(purDraft.mode==='cash'?(DM.getFormBox()||defaultBoxId()):''),
     createdAt:Date.now()};
   /* متوسط التكلفة المرجّح: (كمية قديمة × تكلفة قديمة + كمية جديدة × سعر الشراء) ÷ المجموع.
@@ -448,6 +448,7 @@ function savePurchase(){
   var cdiff=p.total-invAdd;
   if(cdiff>0)jl.push({acc:DM.ACC_DIFF,debit:cdiff,src:'round'});
   else if(cdiff<0)jl.push({acc:DM.ACC_DIFF,credit:-cdiff,src:'round'});
+  p.jl=jl.map(function(l){return {acc:l.acc,debit:Math.round(l.debit||0),credit:Math.round(l.credit||0)};});
   DM.saveMovement({stores:['purchases','meta'],records:[{store:'purchases',obj:p},{store:'meta',obj:{k:DM.INV_KEY.purchase,v:p.no}}],itemQty:qtyUp,
     refType:'purchase',refId:p.id,date:p.date,memo:'فاتورة شراء'+(p.supplierName?' — '+p.supplierName:''),
     lines:jl,memory:function(){S.purchases.push(p);S.meta[DM.INV_KEY.purchase]=p.no;}
@@ -517,7 +518,7 @@ function savePurRet(purId){
     if(!(q>0))return;
     var left=q3(q3(l.qty)-returnedQtyOfPurchase(purId,l.itemId));
     if(q>left){toast('الكمية الراجعة أكبر من المتبقي في '+l.name);return;}
-    lines.push({itemId:l.itemId,name:l.name,qty:q,cost:Math.round(l.cost)});
+    lines.push({itemId:l.itemId,name:l.name,qty:q,cost:Math.round(l.cost),unit:l.unit||''});
     total+=Math.round(l.cost*q);
     var it=DM.item(l.itemId);
     var have=it?(Number(it.qty)||0):0;
@@ -535,6 +536,7 @@ function savePurRet(purId){
   doSavePurRet(p,lines,total);
 }
 function doSavePurRet(p,lines,total){
+  if(monthClosed(today())){monthLockToast();return;}
   var r={id:uid(),kind:'purchase',date:today(),purchaseId:p.id,supplierId:p.supplierId,supplierName:p.supplierName,
     lines:lines,total:total,refund:formRetMode||'credit',boxId:(formRetMode==='cash'?(DM.getFormBox()||defaultBoxId()):''),createdAt:Date.now()};
   var jl=DM.purReturnLines(r);
@@ -582,7 +584,7 @@ function saveSaleRet(saleId){
     if(!(q>0))return;
     var left=q3(q3(l.qty)-returnedQtyOfSale(saleId,l.itemId));
     if(q>left){toast('الكمية الراجعة أكبر من المتبقي في '+l.name);return;}
-    lines.push({itemId:l.itemId,name:l.name,qty:q,price:Math.round(l.price),cost:Math.round(Number(l.cost)||0)});
+    lines.push({itemId:l.itemId,name:l.name,qty:q,price:Math.round(l.price),cost:Math.round(Number(l.cost)||0),unit:l.unit||''});
     total+=Math.round(l.price*q);
   });
   if(!lines.length){toast('اكتب الكمية الراجعة');return;}
@@ -591,6 +593,7 @@ function saveSaleRet(saleId){
 }
 /* المرتجع مش بيغيّر تكلفة الصنف — بيرجّعه للمخزن بنفس تكلفة البيعة */
 function doSaveSaleRet(sl,lines,total){
+  if(monthClosed(today())){monthLockToast();return;}
   var saleId=sl.id;
   var r={id:uid(),kind:'sale',date:today(),saleId:saleId,customerId:sl.customerId||'',customerName:sl.customerName||'',
     lines:lines,total:total,refund:formRetMode||'credit',boxId:(formRetMode==='cash'?(DM.getFormBox()||defaultBoxId()):''),createdAt:Date.now()};
@@ -673,12 +676,24 @@ function itemStats(from,to){
   });
   return m;
 }
+/* آخر تاريخ بيع لكل صنف — بيتحسب مرة واحدة بالمبيعات، مش مرة لكل صنف */
+var lastSaleCache=null,lastSaleSig=-1;
+function lastSaleMap(){
+  if(lastSaleCache&&lastSaleSig===S.sales.length)return lastSaleCache;
+  var m={};
+  for(var i=0;i<S.sales.length;i++){
+    var sl=S.sales[i],ls=sl.lines||[];
+    for(var k=0;k<ls.length;k++){
+      var key=ls[k].itemId||ls[k].name;
+      if(!m[key]||String(sl.date)>m[key])m[key]=String(sl.date);
+    }
+  }
+  lastSaleCache=m;lastSaleSig=S.sales.length;
+  return m;
+}
 function lastSaleOfItem(itemId){
-  var d='';
-  S.sales.forEach(function(sl){
-    (sl.lines||[]).forEach(function(l){if(l.itemId===itemId&&String(sl.date)>d)d=String(sl.date);});
-  });
-  return d;
+  var m=lastSaleMap();
+  return m[itemId]||'';
 }
 function itemsAnalysisView(){
   var m=view.month||thisMonth();
@@ -1139,7 +1154,7 @@ var ACTS={
   'openPur':function(i){go('purDetail',i);},
   'goPickSup':function(){go('pickSup');},
   'purPickSup':function(i){if(purDraft){purSyncInputs();purDraft.supplierId=i;}go('pur');},
-  'purAdd':function(i){purSyncInputs();var it=DM.item(i);if(it&&purDraft){purDraft.lines.push({itemId:it.id,name:it.name,qty:1,cost:Number(it.cost)||0});}render();},
+  'purAdd':function(i){purSyncInputs();var it=DM.item(i);if(it&&purDraft){purDraft.lines.push({itemId:it.id,name:it.name,qty:1,cost:Number(it.cost)||0,unit:it.unit||''});}render();},
   'purDel':function(i){purSyncInputs();if(purDraft)purDraft.lines.splice(Number(i),1);render();},
   'purMode':function(i){purSyncInputs();if(purDraft)purDraft.mode=i;render();},
   'purQuickAdd':function(){purQuickAdd();},
