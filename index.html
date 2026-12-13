@@ -24,43 +24,17 @@
     <h1 id="hTitle">دفتر المحل</h1>
     <div class="sub" id="hSub"></div>
   </div>
-  <button class="back hidden" id="hBack">رجوع</button>
+  <div class="hact">
+    <button class="back hidden" id="hBack">رجوع</button>
+    <button class="gear" id="hGear" aria-label="الإعدادات" title="الإعدادات">&#9881;</button>
+  </div>
 </header>
 
 <div id="updateBar" class="hidden"><span class="grow">في تحديث جديد للتطبيق</span><button id="btnUpdate">حدّث</button></div>
 
 <main id="app"></main>
 
-<nav class="tabs seven" id="tabs" aria-label="التنقل">
-  <button data-tab="ops">
-    <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
-    <span>العمليات</span>
-  </button>
-  <button data-tab="customers" class="on">
-    <svg viewBox="0 0 24 24"><path d="M16 19v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V19"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M17 11a3 3 0 1 0 0-6"/><path d="M21 19v-1.5a3.5 3.5 0 0 0-2.6-3.4"/></svg>
-    <span>الزباين</span>
-  </button>
-  <button data-tab="sale">
-    <svg viewBox="0 0 24 24"><path d="M4 5h2l2.2 10.5h9.6L20 8H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>
-    <span>بيع</span>
-  </button>
-  <button data-tab="stock">
-    <svg viewBox="0 0 24 24"><path d="M3 8.5 12 4l9 4.5v7L12 20l-9-4.5v-7Z"/><path d="M3 8.5 12 13l9-4.5"/><path d="M12 13v7"/></svg>
-    <span>المخزن</span>
-  </button>
-  <button data-tab="today">
-    <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M6 9.8V20h12V9.8"/><path d="M10 20v-5h4v5"/></svg>
-    <span>النهارده</span>
-  </button>
-  <button data-tab="install">
-    <svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M4 18v2h16v-2"/></svg>
-    <span>تثبيت</span>
-  </button>
-  <button data-tab="backup">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 3.7 8.9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H8a1.7 1.7 0 0 0 1-1.6V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V8a1.7 1.7 0 0 0 1.6 1H22a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-    <span>إعدادات</span>
-  </button>
-</nav>
+<nav class="tabs n5" id="tabs" aria-label="التنقل"></nav>
 
 <div id="toast"></div>
 

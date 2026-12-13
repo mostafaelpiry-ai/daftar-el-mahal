@@ -193,6 +193,211 @@ function setUi(k,v){
   applyUi();
   render();
 }
+
+/* ============================================================
+   9.0 — المرحلة ١: تنظيم الشاشات (من غير أي لمس للبيانات)
+   ============================================================ */
+
+/* إعدادات العرض: الأقسام الظاهرة، الأزرار المخفية، البلوكات المقفولة، والتابات.
+   بتتحفظ في مفتاح منفصل في localStorage — مش جوه بيانات التطبيق — عشان المرحلة ١
+   متغيّرش نموذج البيانات ولا ملف النسخة الاحتياطية. */
+var APP_VER='9.0';
+var UI_KEY='daftar-ui-v1';
+var DEFAULT_TABS=['customers','sale','purchases','stock'];
+
+var SEC_ICON={
+  sales:'<svg viewBox="0 0 24 24"><path d="M4 5h2l2.2 10.5h9.6L20 8H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>',
+  purchases:'<svg viewBox="0 0 24 24"><path d="M4.5 8h15l-1.2 11.5H5.7L4.5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',
+  stock:'<svg viewBox="0 0 24 24"><path d="M3 8.5 12 4l9 4.5v7L12 20l-9-4.5v-7Z"/><path d="M3 8.5 12 13l9-4.5"/><path d="M12 13v7"/></svg>',
+  cash:'<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12" rx="2.5"/><path d="M3 10.5h18"/><circle cx="17" cy="14.5" r="1.2"/></svg>',
+  customers:'<svg viewBox="0 0 24 24"><path d="M16 19v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V19"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M17 11a3 3 0 1 0 0-6"/><path d="M21 19v-1.5a3.5 3.5 0 0 0-2.6-3.4"/></svg>',
+  acc:'<svg viewBox="0 0 24 24"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-6"/><path d="M2.5 19h19"/></svg>',
+  home:'<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>',
+  today:'<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M6 9.8V20h12V9.8"/><path d="M10 20v-5h4v5"/></svg>',
+  sale:'<svg viewBox="0 0 24 24"><path d="M4 5h2l2.2 10.5h9.6L20 8H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>'
+};
+
+/* الأقسام الستة: كل قسم له رقم مهم في سطره، و٣ لـ٦ أزرار، وزرار أساسي واحد. */
+var SECTIONS=[
+  {id:'sales',label:'المبيعات',
+   num:function(){var n=todaySales().length;return n?(n===1?'فاتورة واحدة النهاردة':(n===2?'فاتورتين النهاردة':(n+' فواتير النهاردة'))):'مفيش فواتير النهاردة';},
+   items:[
+     {k:'sale',label:'فاتورة بيع',sub:'بيع كاش أو آجل',primary:true},
+     {k:'sret',label:'مرتجع بيع',sub:'صنف رجع من زبون'},
+     {k:'sales',label:'قايمة الفواتير',sub:'آخر فواتير البيع'},
+     {k:'collect',label:'تحصيل من زبون',sub:'دفعة نقدية'}
+   ]},
+  {id:'purchases',label:'المشتريات',
+   num:function(){var v=totalSupOwed();return v?('عليك '+fmtMoney(v)+' ج.م'):'مفيش مستحق للموردين';},
+   items:[
+     {k:'pur',label:'فاتورة شراء',sub:'بضاعة داخلة',primary:true},
+     {k:'pret',label:'مرتجع شراء',sub:'بضاعة رجعت للمورد'},
+     {k:'purchases',label:'فواتير الشراء',sub:'كل الفواتير'},
+     {k:'sup',label:'الموردين',sub:'حسابات ودفعات'}
+   ]},
+  {id:'stock',label:'المخازن',
+   num:function(){var l=lowStock().length;return l?(l===1?'صنف واحد ناقص':(l+' أصناف ناقصة')):(S.items.length+' صنف');},
+   items:[
+     {k:'items',label:'الأصناف',sub:'الكميات والأسعار',primary:true},
+     {k:'stockIn',label:'إذن إضافة',sub:'كمية داخلة'},
+     {k:'stockOut',label:'إذن صرف / تالف',sub:'كمية خارجة'},
+     {k:'count',label:'جرد',sub:'تظبيط الكميات'}
+   ]},
+  {id:'cash',label:'الخزينة',
+   num:function(){return fmtMoney(boxesSplit().total)+' ج.م كاش';},
+   items:[
+     {k:'collect',label:'تحصيل من زبون',sub:'دفعة نقدية',primary:true},
+     {k:'expense',label:'مصروف',sub:'فلوس خارجة'},
+     {k:'transfer',label:'تحويل بين الخزاين',sub:'من خزنة لخزنة'},
+     {k:'boxes',label:'الخزاين والأرصدة',sub:'كل خزنة ورصيدها'},
+     {k:'drawer',label:'حساب الدرج',sub:'عدّ الكاش آخر اليوم'}
+   ]},
+  {id:'customers',label:'الزباين',
+   num:function(){return 'عليهم '+fmtMoney(totalOwed())+' ج.م';},
+   items:[
+     {k:'customers',label:'قايمة الزباين',sub:'الأرصدة والآجل',primary:true},
+     {k:'newCustomer',label:'زبون جديد',sub:'اسم وتليفون'},
+     {k:'collect',label:'تحصيل',sub:'دفعة من زبون'},
+     {k:'promises',label:'مواعيد السداد',sub:'الوعود اللي اتفق عليها'},
+     {k:'remind',label:'تذكير المتأخرين',sub:'واتساب واحدة واحدة'}
+   ]},
+  {id:'acc',label:'المحاسبة والتقارير',
+   num:function(){var tb=trialBalance();return tb.balanced?'ميزان متوازن':'فيه فرق في الميزان';},
+   items:[
+     {k:'acc',label:'المحاسبة',sub:'ميزان وقيود',primary:true},
+     {k:'trial',label:'ميزان المراجعة',sub:'مدين ودائن'},
+     {k:'income',label:'قائمة الدخل',sub:'إيراد ومصروف وربح'},
+     {k:'balance',label:'المركز المالي',sub:'أصول والتزامات'},
+     {k:'check',label:'فحص الأرصدة',sub:'كل خزنة = حسابها'}
+   ]}
+];
+
+var TAB_TARGETS={
+  sales:{label:'المبيعات',kind:'sec'},
+  purchases:{label:'المشتريات',kind:'sec'},
+  stock:{label:'المخازن',kind:'sec'},
+  cash:{label:'الخزينة',kind:'sec'},
+  customers:{label:'الزباين',kind:'sec'},
+  acc:{label:'المحاسبة',kind:'sec'},
+  sale:{label:'بيع جديد',kind:'act'},
+  today:{label:'النهارده',kind:'act'}
+};
+function tabTarget(t){return TAB_TARGETS[t]||null;}
+
+/* إعدادات العرض: بتتقري مرة واحدة وبعدها من الكاش */
+var uiCfgCache=null;
+function uiCfg(){
+  if(uiCfgCache)return uiCfgCache;
+  var d=null;
+  try{d=JSON.parse(localStorage.getItem(UI_KEY)||'null');}catch(e){d=null;}
+  var c={hidden:{},btnHidden:{},closed:{},groups:{},tabs:[]};
+  if(d&&typeof d==='object'){
+    if(d.hidden&&typeof d.hidden==='object')c.hidden=d.hidden;
+    if(d.btnHidden&&typeof d.btnHidden==='object')c.btnHidden=d.btnHidden;
+    if(d.closed&&typeof d.closed==='object')c.closed=d.closed;
+    if(d.groups&&typeof d.groups==='object')c.groups=d.groups;
+    if(d.tabs instanceof Array)c.tabs=d.tabs.slice();
+  }
+  var seen={};
+  c.tabs=c.tabs.filter(function(t){
+    if(!tabTarget(t)||seen[t])return false;
+    seen[t]=1;return true;
+  }).slice(0,4);
+  if(!c.tabs.length)c.tabs=DEFAULT_TABS.slice();
+  uiCfgCache=c;
+  return c;
+}
+function saveUiCfg(){
+  try{localStorage.setItem(UI_KEY,JSON.stringify(uiCfgCache||{}));}catch(e){}
+}
+function uiCfgSet(fn){
+  var c=uiCfg();
+  fn(c);
+  saveUiCfg();
+}
+/* تاب واحد بس من الاختيارات: بيتفتح ويقفل من الإعدادات، و٤ كحد أقصى */
+function toggleTab(t){
+  if(!tabTarget(t))return;
+  var c=uiCfg();
+  var i=c.tabs.indexOf(t);
+  if(i>=0){
+    if(c.tabs.length<=1){toast('لازم يفضل تاب واحد على الأقل');return;}
+    c.tabs.splice(i,1);
+  }else{
+    if(c.tabs.length>=4){toast('٤ تابات بس — اقفل واحد الأول');return;}
+    c.tabs.push(t);
+  }
+  saveUiCfg();
+  renderTabs();
+  render();
+}
+
+function secOf(id){
+  for(var i=0;i<SECTIONS.length;i++)if(SECTIONS[i].id===id)return SECTIONS[i];
+  return null;
+}
+function secNum(sec){
+  try{return String(sec.num()||'');}catch(e){return '';}
+}
+
+/* التابات تحت: الرئيسية + لحد ٤ اختيارات من المستخدم */
+function renderTabs(){
+  var c=uiCfg();
+  var list=[{t:'home',label:'الرئيسية'}];
+  c.tabs.forEach(function(t){
+    var d=tabTarget(t);
+    if(!d)return;
+    if(d.kind==='sec'&&c.hidden[t])return;
+    list.push({t:t,label:d.label});
+  });
+  tabs.className='tabs n'+list.length;
+  tabs.innerHTML=list.map(function(x){
+    var icon=(x.t==='home')?SEC_ICON.home:(tabTarget(x.t).kind==='sec'?SEC_ICON[x.t]:(SEC_ICON[x.t]||SEC_ICON.home));
+    return '<button data-tab="'+esc(x.t)+'">'+icon+'<span>'+esc(x.label)+'</span></button>';
+  }).join('');
+  highlightTabs();
+}
+function currentTab(){
+  var n=view.name;
+  if(n==='ops')return 'home';
+  if(n==='sale')return 'sale';
+  if(n==='today')return 'today';
+  if(n.indexOf('sec:')===0)return n.slice(4);
+  return sectionOfView(n)||'';
+}
+function highlightTabs(){
+  var cur=currentTab();
+  var btns=tabs.querySelectorAll('button');
+  var found=false;
+  Array.prototype.forEach.call(btns,function(b){
+    if(b.getAttribute('data-tab')===cur)found=true;
+  });
+  var alt=found?'':sectionOfView(view.name);
+  Array.prototype.forEach.call(btns,function(b){
+    var t=b.getAttribute('data-tab');
+    b.classList.toggle('on',t===cur||(!!alt&&t===alt));
+  });
+}
+
+/* كل شاشة بتتبع أي قسم، عشان زرار الرجوع والتابات يعرفوا يرجعوا مكانهم */
+var VIEW_SECTION={
+  customers:'customers',customer:'customers',newCustomer:'customers',editCustomer:'customers',
+  debt:'customers',payment:'customers',editEntry:'customers',promises:'customers',promise:'customers',
+  reminderRun:'customers',statement:'customers',collectPick:'customers',
+  sale:'sales',saleDone:'sales',sales:'sales',saleDetail:'sales',sret:'sales',retPick:'sales',
+  quickItem:'sales',pickCust:'sales',
+  stock:'stock',newItem:'stock',editItem:'stock',stockIn:'stock',stockOut:'stock',countSheet:'stock',
+  suppliers:'purchases',supForm:'purchases',supAcc:'purchases',supPay:'purchases',purchases:'purchases',
+  pur:'purchases',purDetail:'purchases',purRet:'purchases',pickSup:'purchases',supQuick:'purchases',
+  boxes:'cash',boxForm:'cash',transfer:'cash',expense:'cash',expenses:'cash',drawer:'cash',
+  acc:'acc',accList:'acc',trial:'acc',income:'acc',opening:'acc',manual:'acc',balance:'acc',
+  cashflow:'acc',itemsAna:'acc',suggest:'acc',accCheck:'acc',reports:'acc'
+};
+function sectionOfView(name){
+  if(!name)return '';
+  if(name.indexOf('sec:')===0)return name.slice(4);
+  return VIEW_SECTION[name]||'';
+}
 function esc(s){
   return String(s==null?'':s).replace(/[&<>"']/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
@@ -1255,128 +1460,164 @@ function receiptHtml(s){
 
 
 
-function backupView(){
-  var shortcuts='<div class="card"><div style="font-size:13.5px;font-weight:900;margin-bottom:8px">اختصارات سريعة</div>'+
-    '<button class="btn" data-act="goPurNew">+ فاتورة شراء جديدة</button>'+
-    '<button class="btn grey" data-act="goSuppliers">الموردين وفواتير الشراء</button>'+
-    '<button class="btn grey" data-act="openBoxes">الخزاين</button>'+
-    '<button class="btn grey" data-act="openAcc">المحاسبة والتقارير</button></div>';
-  var _old=backupViewBody();return shortcuts+_old;
+/* ============================================================
+   9.1 — الإعدادات: قايمة واحدة بمجموعات بتتقفل وتتفتح
+   ============================================================ */
+function setGroup(id,title,sub,body){
+  var c=uiCfg();
+  var open=!!c.groups[id];
+  return '<div class="setg'+(open?' open':'')+'">'+
+    '<button class="setgh" data-act="setgToggle" data-id="'+esc(id)+'">'+
+      '<span class="setgt"><b>'+esc(title)+'</b><span class="setgs">'+esc(sub)+'</span></span>'+
+      '<i class="chev">'+(open?'&#8963;':'&#8249;')+'</i></button>'+
+    (open?'<div class="setgb">'+body+'</div>':'')+
+  '</div>';
 }
-function backupViewBody(){
+
+/* (١) الأقسام اللي تظهر + التابات */
+function settingsSections(){
+  var c=uiCfg();
+  var html='<div class="note" style="margin:0 0 6px">اللي تقفله يختفي من الرئيسية ومن التابات. البيانات بتاعته بتفضل زي ما هي.</div>';
+  SECTIONS.forEach(function(sec){
+    var vis=!c.hidden[sec.id];
+    html+='<div class="swrow sec"><span class="swn">'+esc(sec.label)+'</span>'+
+      '<button class="sw'+(vis?' on':'')+'" data-act="secToggle" data-id="'+esc(sec.id)+'">'+(vis?'ظاهر':'مخفي')+'</button></div>';
+    if(vis){
+      html+='<div class="swsub">'+sec.items.map(function(it){
+        var on=!c.btnHidden[sec.id+':'+it.k];
+        return '<div class="swrow sm"><span class="swn">'+esc(it.label)+'</span>'+
+          '<button class="sw'+(on?' on':'')+'" data-act="btnToggle" data-id="'+esc(sec.id+':'+it.k)+'">'+(on?'ظاهر':'مخفي')+'</button></div>';
+      }).join('')+'</div>';
+    }
+  });
+  html+='<div class="setsep">التابات تحت</div>'+
+    '<div class="note" style="margin:0 0 6px">٤ تابات كحد أقصى، والرئيسية موجودة دايمًا.</div>'+
+    '<div class="chips">'+Object.keys(TAB_TARGETS).map(function(t){
+      var on=c.tabs.indexOf(t)>=0;
+      return '<button class="chip2'+(on?' on':'')+'" data-act="tabPick" data-id="'+esc(t)+'">'+esc(TAB_TARGETS[t].label)+'</button>';
+    }).join('')+'</div>';
+  return html;
+}
+
+/* (٢) شكل الشاشة */
+function settingsLook(){
+  var ui=uiState();
+  var buyOn=(S.meta.showBuyInfo!==false);
+  return '<div class="note" style="margin:0 0 8px">الوضع الليلي بيريّح العين بالليل، وحجم الخط بيكبّر الكلام في كل الشاشات.</div>'+
+    '<div class="seg" style="margin-bottom:8px">'+
+      '<button data-act="uiDark" data-id="0" class="'+(ui.dark?'':'on')+'">فاتح</button>'+
+      '<button data-act="uiDark" data-id="1" class="'+(ui.dark?'on':'')+'">ليلي</button>'+
+    '</div>'+
+    '<div class="seg">'+
+      '<button data-act="uiFs" data-id="1" class="'+(ui.fs===1?'on':'')+'">خط عادي</button>'+
+      '<button data-act="uiFs" data-id="2" class="'+(ui.fs===2?'on':'')+'">كبير</button>'+
+      '<button data-act="uiFs" data-id="3" class="'+(ui.fs===3?'on':'')+'">أكبر</button>'+
+    '</div>'+
+    '<div class="setsep">سطر آخر شراء تحت الصنف</div>'+
+    '<div class="note" style="margin:0 0 8px">بيوريك آخر سعر شراء لكل صنف واسم المورد وتاريخه، تحت اسم الصنف في فاتورة البيع وفاتورة الشراء والمرتجعات. للعرض بس — مبيغيّرش أي حساب ومبيطبعش.</div>'+
+    '<div class="seg">'+
+      '<button data-act="buyInfoToggle" data-id="1" class="'+(buyOn?'on':'')+'">ظاهر</button>'+
+      '<button data-act="buyInfoToggle" data-id="0" class="'+(buyOn?'':'on')+'">مخفي</button>'+
+    '</div>';
+}
+
+/* (٣) الفاتورة والطباعة: بيانات المحل + قوالب الواتساب */
+function settingsPrint(){
+  var html='<label class="fld" style="margin-top:0"><span>اسم المحل (بيظهر في رسالة الواتساب والفاتورة)</span><input type="text" id="bShop" value="'+esc(S.shop)+'"></label>'+
+    '<label class="fld"><span>تليفون المحل (بيطبع على الفاتورة) — اختياري</span><input type="tel" id="bPhone" dir="ltr" style="text-align:right" value="'+esc((S.meta&&S.meta.shopPhone)||'')+'" placeholder="01xxxxxxxxx"></label>'+
+    '<label class="fld"><span>عنوان المحل — اختياري</span><input type="text" id="bAddr" value="'+esc((S.meta&&S.meta.shopAddr)||'')+'" placeholder="مثال: شارع الجمهورية، مشتول السوق"></label>'+
+    '<button class="btn sm" style="width:100%;margin-top:12px" data-act="saveShop">حفظ بيانات المحل</button>';
+  html+='<div class="setsep">قوالب رسالة الواتساب</div>'+
+    '<div class="note" style="margin:0 0 6px">عدّل الكلام اللي بيتبعت للزبون. أي حاجة بين قوسين زي {اسم} أو {مبلغ} أو {أيام} أو {محل} بتتغير لوحدها وقت الإرسال.</div>'+
+    TONES.map(function(t){
+      return '<div style="font-weight:900;font-size:13px;margin:12px 0 4px">'+t.label+'</div>'+
+        '<textarea class="tplbox" id="tpl_'+t.id+'">'+esc(tplOf(t.id))+'</textarea>'+
+        '<div class="tplchips">'+
+          '<button data-act="tplChip" data-id="'+t.id+'" data-token="{اسم}">+ الاسم</button>'+
+          '<button data-act="tplChip" data-id="'+t.id+'" data-token="{مبلغ}">+ المبلغ</button>'+
+          '<button data-act="tplChip" data-id="'+t.id+'" data-token="{أيام}">+ الأيام</button>'+
+          '<button data-act="tplChip" data-id="'+t.id+'" data-token="{محل}">+ اسم المحل</button>'+
+        '</div>';
+    }).join('')+
+    '<button class="btn sm" style="width:100%;margin-top:4px" data-act="saveTpls">حفظ القوالب</button>'+
+    '<button class="btn ghost sm" style="width:100%;margin-top:8px" data-act="resetTpls">رجّع القوالب الأصلية</button>';
+  return html;
+}
+
+/* (٤) الحسابات */
+function settingsAccounts(){
+  return '<button class="btn grey" style="margin-top:0" data-act="openBoxes">الخزاين والأرصدة</button>'+
+    '<button class="btn grey" data-act="goAccounts">دليل الحسابات والأرصدة</button>'+
+    '<button class="btn grey" data-act="openReports">الشهور المقفولة وتقفيل الشهر</button>'+
+    '<button class="btn ghost" data-act="goManual">قيد يدوي / تسوية</button>'+
+    '<div class="note" style="margin-top:8px">تقفيل الشهر بيمنع أي تعديل أو ترحيل بتاريخ الشهر ده لحد ما تفتحه تاني من نفس الشاشة.</div>';
+}
+
+/* (٥) البيانات: النسخة الاحتياطية والقفل والتثبيت */
+function settingsData(){
   var st=S.meta.persistState;
   var stTxt = st==='granted' ? 'محفوظة'
             : st==='denied' ? 'على الموبايل بس'
-            : st==='unsupported' ? 'ℹ️ مش مدعومة'
+            : st==='unsupported' ? 'مش مدعومة'
             : '… بيتأكد';
   var stNote = st==='granted' ? 'المتصفح وعد إنه ميمسحش البيانات.'
              : 'المتصفح مش ضامن حفظ البيانات لو المساحة قلت — نزّل نسخة احتياطية كل فترة.';
   var last=Number(S.meta.lastBackupAt)||0;
   var since=Number(S.meta.entriesSinceBackup)||0;
   var pinOn=!!S.meta.pinHash;
-  var ui=uiState();
-  var html='';
-  var buyOn=(S.meta.showBuyInfo!==false);
-  html+='<div class="card">'+
-      '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">سطر آخر شراء تحت الصنف</div>'+
-      '<div class="note" style="margin:0 0 8px">بيوريك آخر سعر شراء لكل صنف واسم المورد وتاريخه، تحت اسم الصنف في فاتورة البيع وفاتورة الشراء والمرتجعات. للعرض بس — مبيغيّرش أي حساب ومبيطبعش.</div>'+
-      '<div class="seg">'+
-        '<button data-act="buyInfoToggle" data-id="1" class="'+(buyOn?'on':'')+'">ظاهر</button>'+
-        '<button data-act="buyInfoToggle" data-id="0" class="'+(buyOn?'':'on')+'">مخفي</button>'+
-      '</div>'+
-    '</div>';
-  html+='<div class="card">'+
-      '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">المظهر</div>'+
-      '<div class="note" style="margin:0 0 8px">الوضع الليلي بيريّح العين بالليل، وحجم الخط بيكبّر الكلام في كل الشاشات.</div>'+
-      '<div class="seg" style="margin-bottom:8px">'+
-        '<button data-act="uiDark" data-id="0" class="'+(ui.dark?'':'on')+'">☀️ فاتح</button>'+
-        '<button data-act="uiDark" data-id="1" class="'+(ui.dark?'on':'')+'">🌙 ليلي</button>'+
-      '</div>'+
-      '<div class="seg">'+
-        '<button data-act="uiFs" data-id="1" class="'+(ui.fs===1?'on':'')+'">خط عادي</button>'+
-        '<button data-act="uiFs" data-id="2" class="'+(ui.fs===2?'on':'')+'">كبير</button>'+
-        '<button data-act="uiFs" data-id="3" class="'+(ui.fs===3?'on':'')+'">أكبر</button>'+
-      '</div>'+
-    '</div>';
-
-  if(!isStandalone()){
-    html+='<div class="card">'+
-        '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">التطبيق على شاشة الموبايل</div>'+
-        '<div class="note" style="margin:0 0 8px">لو ثبّت الدفتر على الشاشة، بيفتح بسرعة وبشكل كامل من غير شريط المتصفح، وبيشتغل من غير نت.</div>'+
-        '<button class="btn" id="btnInstall" data-act="install">'+(isIOS()?'إزاي أثبّته على الآيفون':'ثبّت التطبيق على الشاشة')+'</button>'+
-      '</div>';
-  }
-
-  html+='<div class="card">'+
-      '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">قوالب رسالة الواتساب</div>'+
-      '<div class="note" style="margin:0 0 6px">عدّل الكلام اللي بيتبعت للزبون. أي حاجة بين قوسين زي {اسم} أو {مبلغ} أو {أيام} أو {محل} بتتغير لوحدها وقت الإرسال.</div>'+
-      TONES.map(function(t){
-        return '<div style="font-weight:900;font-size:13px;margin:12px 0 4px">'+t.label+'</div>'+
-          '<textarea class="tplbox" id="tpl_'+t.id+'">'+esc(tplOf(t.id))+'</textarea>'+
-          '<div class="tplchips">'+
-            '<button data-act="tplChip" data-id="'+t.id+'" data-token="{اسم}">+ الاسم</button>'+
-            '<button data-act="tplChip" data-id="'+t.id+'" data-token="{مبلغ}">+ المبلغ</button>'+
-            '<button data-act="tplChip" data-id="'+t.id+'" data-token="{أيام}">+ الأيام</button>'+
-            '<button data-act="tplChip" data-id="'+t.id+'" data-token="{محل}">+ اسم المحل</button>'+
-          '</div>';
-      }).join('')+
-      '<button class="btn sm" style="width:100%;margin-top:4px" data-act="saveTpls">حفظ القوالب</button>'+
-      '<button class="btn ghost sm" style="width:100%;margin-top:8px" data-act="resetTpls">رجّع القوالب الأصلية</button>'+
-    '</div>';
-
-  html+='<div class="card">'+
-      '<label class="fld" style="margin-top:0"><span>اسم المحل (بيظهر في رسالة الواتساب والفاتورة)</span><input type="text" id="bShop" value="'+esc(S.shop)+'"></label>'+
-      '<label class="fld"><span>تليفون المحل (بيطبع على الفاتورة) — اختياري</span><input type="tel" id="bPhone" dir="ltr" style="text-align:right" value="'+esc((S.meta&&S.meta.shopPhone)||'')+'" placeholder="01xxxxxxxxx"></label>'+
-      '<label class="fld"><span>عنوان المحل — اختياري</span><input type="text" id="bAddr" value="'+esc((S.meta&&S.meta.shopAddr)||'')+'" placeholder="مثال: شارع الجمهورية، مشتول السوق"></label>'+
-      '<button class="btn sm" style="width:100%;margin-top:12px" data-act="saveShop">حفظ بيانات المحل</button>'+
-    '</div>';
-
-  html+='<div class="card">'+
-      '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">حالة الحماية</div>'+
-      '<div class="kv"><span class="k">مكان التخزين</span><span class="v">'+(storageMode==='idb'?'IndexedDB':'تخزين بديل (محدود)')+'</span></div>'+
-      '<div class="kv"><span class="k">حماية البيانات</span><span class="v">'+stTxt+'</span></div>'+
-      (usageText?'<div class="kv"><span class="k">المساحة المستخدمة</span><span class="v" dir="ltr">'+esc(usageText)+'</span></div>':'')+
-      '<div class="note" style="margin-top:10px">'+stNote+'<br>البيانات متخزنة على الموبايل ده بس، مفيش سيرفر. لو مسحت بيانات المتصفح أو غيّرت الموبايل لازم ترجّع من نسخة احتياطية.</div>'+
-    '</div>';
-
-  html+='<div class="card">'+
-      '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">النسخة الاحتياطية</div>'+
-      '<div class="kv"><span class="k">آخر نسخة</span><span class="v">'+(last?dstr(new Date(last).toISOString().slice(0,10))+' ('+agoText(last)+')':'ولا مرة')+'</span></div>'+
-      '<div class="kv"><span class="k">حركات من غير نسخة (تذكير عند '+BACKUP_ENTRIES+')</span><span class="v">'+since+'</span></div>'+
-      (backupDue()?'<div class="banner" style="margin:10px 0 0"><b>وقت النسخة</b>خد نسخة دلوقتي وابعتھا لنفسك على واتساب أو درايف.</div>':'')+
-    '</div>';
-
-  html+='<button class="btn" data-act="share">📤 ابعت نسخة احتياطية (واتساب/درايف)</button>'+
-    '<button class="btn grey" data-act="export">⬇ نزّل النسخة على الموبايل</button>'+
-    '<label class="btn ghost" style="text-align:center;display:block">⬆ رجّع من نسخة احتياطية<input type="file" id="imp" accept=".json,application/json" hidden></label>';
-
-  html+='<div class="card">'+
-      '<div style="font-size:13.5px;font-weight:900;margin-bottom:4px">قفل التطبيق</div>'+
-      '<button class="btn grey" style="margin-bottom:8px" data-act="openBoxes">💰 الخزاين والأرصدة</button>'+
-      '<button class="btn grey" style="margin-bottom:8px" data-act="openAcc">📊 المحاسبة والتقارير المالية</button>'+
-      '<div class="kv"><span class="k">قفل بـ PIN</span><span class="v">'+(pinOn?'شغال':'مقفول')+'</span></div>'+
-      '<div class="kv"><span class="k">فتح بالبصمة</span><span class="v">'+(bioOn()?'شغال':'مقفول')+'</span></div>'+
-      (pinOn
-        ? '<button class="btn grey" style="margin-top:12px" data-act="lockNow">اقفل التطبيق دلوقتي</button>'+
-          '<button class="btn ghost" data-act="pinChange">تغيير الـ PIN</button>'
-        : '<button class="btn" style="margin-top:12px" data-act="pinSet">شغّل قفل بـ PIN (4 أرقام)</button>')+
-      (bioOn()
-        ? '<button class="btn red" data-act="bioRemove">إلغاء البصمة</button>'
-        : '<button class="btn ghost" data-act="bioEnroll">👆 شغّل الفتح بالبصمة</button>')+
+  var html='<div class="kv"><span class="k">مكان التخزين</span><span class="v">'+(storageMode==='idb'?'IndexedDB':'تخزين بديل (محدود)')+'</span></div>'+
+    '<div class="kv"><span class="k">حماية البيانات</span><span class="v">'+stTxt+'</span></div>'+
+    (usageText?'<div class="kv"><span class="k">المساحة المستخدمة</span><span class="v" dir="ltr">'+esc(usageText)+'</span></div>':'')+
+    '<div class="note" style="margin-top:10px">'+stNote+'<br>البيانات متخزنة على الموبايل ده بس، مفيش سيرفر. لو مسحت بيانات المتصفح أو غيّرت الموبايل لازم ترجّع من نسخة احتياطية.</div>'+
+    '<div class="setsep">النسخة الاحتياطية</div>'+
+    '<div class="kv"><span class="k">آخر نسخة</span><span class="v">'+(last?dstr(new Date(last).toISOString().slice(0,10))+' ('+agoText(last)+')':'ولا مرة')+'</span></div>'+
+    '<div class="kv"><span class="k">حركات من غير نسخة (تذكير عند '+BACKUP_ENTRIES+')</span><span class="v">'+since+'</span></div>'+
+    (backupDue()?'<div class="banner" style="margin:10px 0 0"><b>وقت النسخة</b>خد نسخة دلوقتي وابعتھا لنفسك على واتساب أو درايف.</div>':'')+
+    '<button class="btn" data-act="share">ابعت نسخة احتياطية (واتساب/درايف)</button>'+
+    '<button class="btn grey" data-act="export">نزّل النسخة على الموبايل</button>'+
+    '<label class="btn ghost" style="text-align:center;display:block">رجّع من نسخة احتياطية<input type="file" id="imp" accept=".json,application/json" hidden></label>';
+  html+='<div class="setsep">قفل التطبيق</div>'+
+    '<div class="kv"><span class="k">قفل بـ PIN</span><span class="v">'+(pinOn?'شغال':'مقفول')+'</span></div>'+
+    '<div class="kv"><span class="k">فتح بالبصمة</span><span class="v">'+(bioOn()?'شغال':'مقفول')+'</span></div>'+
+    (pinOn
+      ? '<button class="btn grey" style="margin-top:12px" data-act="lockNow">اقفل التطبيق دلوقتي</button>'+
+        '<button class="btn ghost" data-act="pinChange">تغيير الـ PIN</button>'
+      : '<button class="btn" style="margin-top:12px" data-act="pinSet">شغّل قفل بـ PIN (4 أرقام)</button>')+
+    (bioOn()
+      ? '<button class="btn red" data-act="bioRemove">إلغاء البصمة</button>'
+      : '<button class="btn ghost" data-act="bioEnroll">شغّل الفتح بالبصمة</button>')+
+    (pinOn||bioOn()
+      ? '<button class="btn red" data-act="pinRemove">إلغاء القفل بالكامل</button>'
+      : '')+
+    '<div class="note" style="margin-top:8px">'+
       (pinOn||bioOn()
-        ? '<button class="btn red" data-act="pinRemove">إلغاء القفل بالكامل</button>'
-        : '')+
-      '<div class="note" style="margin-top:8px">'+
-        (pinOn||bioOn()
-          ? 'القفل بيمنع أي حد يفتح الدفتر من غير الرقم أو البصمة. مش بيشفّر البيانات نفسها.'
-          : 'القفل اختياري — تقدر تفتح التطبيق بالبصمة أو بـ 4 أرقام أو تسيبه من غير قفل خالص.')+
-        (bioOn()?'':'<br>البصمة بتشتغل لو موبايلك فيه قفل شاشة ومتصفحك بيدعمها؛ لو مش متاحة، الـ PIN بيفضل شغال.')+
-      '</div>'+
+        ? 'القفل بيمنع أي حد يفتح الدفتر من غير الرقم أو البصمة. مش بيشفّر البيانات نفسها.'
+        : 'القفل اختياري — تقدر تفتح التطبيق بالبصمة أو بـ 4 أرقام أو تسيبه من غير قفل خالص.')+
+      (bioOn()?'':'<br>البصمة بتشتغل لو موبايلك فيه قفل شاشة ومتصفحك بيدعمها؛ لو مش متاحة، الـ PIN بيفضل شغال.')+
     '</div>';
+  if(!isStandalone()){
+    html+='<div class="setsep">التطبيق على شاشة الموبايل</div>'+
+      '<div class="note" style="margin:0 0 8px">لو ثبّت الدفتر على الشاشة، بيفتح بسرعة وبشكل كامل من غير شريط المتصفح، وبيشتغل من غير نت.</div>'+
+      '<button class="btn" id="btnInstall" data-act="install">'+(isIOS()?'إزاي أثبّته على الآيفون':'ثبّت التطبيق على الشاشة')+'</button>';
+  }
+  html+='<div class="kv" style="margin-top:10px"><span class="k">إصدار التطبيق</span><span class="v" dir="ltr">'+esc(APP_VER)+'</span></div>';
+  return html;
+}
 
-  html+='<div class="card"><div style="font-size:13.5px;font-weight:900;margin-bottom:6px">البيانات فين؟</div>'+
-      '<div class="note">كل حاجة متخزنة على الموبايل ده بس، والتطبيق شغال من غير نت.<br>نزّل نسخة احتياطية كل فترة، وخصوصاً قبل ما تمسح بيانات المتصفح أو تغيّر الموبايل. ملف النسخة بيفتح في أي تطبيق تاني وبيترجع منه في أي وقت.</div>'+
-    '</div>';
+/* (٦) الوحدات المقفولة */
+function settingsLocked(){
+  return '<div class="swrow"><span class="swn">الفاتورة الإلكترونية</span><span class="chip off">مقفولة</span></div>'+
+    '<div class="note" style="margin-top:8px">مقفولة معناها مفيش حقول ضريبة ولا إرسال ولا ربط بالمنظومة، والفاتورة بتطبع زي ما هي. بتتفعّل لما تطلبها في مرحلة لوحدها.</div>';
+}
+
+function backupView(){
+  var html='<div class="card" style="padding:12px 14px"><div class="note" style="margin:0">كل حاجة بتتحفظ في نفس اللحظة اللي بتغيّرها — مفيش زرار «حفظ» للصفحة كلها.</div></div>';
+  html+=setGroup('sections','الأقسام اللي تظهر','مين يظهر على الرئيسية والتابات',settingsSections());
+  html+=setGroup('look','شكل الشاشة','فاتح أو ليلي، حجم الخط، سطر آخر شراء',settingsLook());
+  html+=setGroup('print','الفاتورة والطباعة','بيانات المحل وقوالب رسائل الواتساب',settingsPrint());
+  html+=setGroup('accounts','الحسابات','الخزاين، دليل الحسابات، الشهور المقفولة',settingsAccounts());
+  html+=setGroup('data','البيانات','نسخة احتياطية، قفل، تثبيت',settingsData());
+  html+=setGroup('locked','الوحدات المقفولة','حاجات بتتفعّل لما تطلبها',settingsLocked());
   return html;
 }
 
@@ -2580,6 +2821,17 @@ function exportCsv(kind){
    ============================================================ */
 
 function setHeader(){
+  /* شاشة قسم: عنوان القسم ورقمه المهم، ومن غير زرار رجوع (القسم جذر) */
+  if(view.name.indexOf('sec:')===0){
+    var _sec=secOf(view.name.slice(4));
+    hTitle.textContent=_sec?_sec.label:'القسم';
+    hSub.textContent=_sec?secNum(_sec):'';
+    hSub.style.display='block';
+    hBack.classList.add('hidden');
+    if(hGearEl)hGearEl.classList.remove('hidden');
+    highlightTabs();
+    return;
+  }
   var v=view, title='دفتر المحل', sub='', root=(v.name==='today'||v.name==='customers'||v.name==='stock'||v.name==='backup'||v.name==='ops');
   if(v.name==='today'){title='النهارده';sub=dstr(today());}
   else if(v.name==='reports'){title='تقارير الشهر';sub=monthLabel(view.month||thisMonth());}
@@ -2636,26 +2888,24 @@ function setHeader(){
   else if(v.name==='retPick'){title='اختار فاتورة';sub='مرتجع بيع أو شراء';}
   else if(v.name==='collectPick'){title='تحصيل من زبون';sub='اختار الزبون الأول';}
   else if(v.name==='accCheck'){title='فحص الأرصدة';sub='كل خزنة = حسابها';}
-  else if(v.name==='backup'){title='إعدادات';sub='الرسائل والنسخة الاحتياطية';}
+  else if(v.name==='backup'){title='إعدادات';sub='الأقسام والشكل والبيانات';}
   hTitle.textContent=title;
   hSub.textContent=sub;
   hSub.style.display=sub?'block':'none';
   hBack.classList.toggle('hidden',root);
+  if(hGearEl)hGearEl.classList.toggle('hidden',v.name==='backup');
   var todayNames={today:1,reports:1,expenses:1,expense:1,boxes:1};
   var stockNames={stock:1,newItem:1,editItem:1,suppliers:1,supForm:1,supAcc:1,supPay:1,purchases:1,pur:1,purDetail:1,purRet:1,pickSup:1};
   var saleNames={drawer:1,sale:1,quickItem:1,pickCust:1,saleDone:1,sales:1,saleDetail:1,sret:1};
   var opsNames={ops:1,stockIn:1,stockOut:1,countSheet:1,retPick:1,collectPick:1,
     acc:1,accList:1,trial:1,income:1,opening:1,manual:1,balance:1,cashflow:1,itemsAna:1,suggest:1,accCheck:1};
-  var tab=opsNames[v.name]?'ops':(todayNames[v.name]?'today':(stockNames[v.name]?'stock':(v.name==='backup'?'backup':(saleNames[v.name]?'sale':'customers'))));
-  Array.prototype.forEach.call(tabs.querySelectorAll('button'),function(b){
-    if(b.getAttribute('data-tab')==='install')b.style.display=isStandalone()?'none':'';
-    b.classList.toggle('on',b.getAttribute('data-tab')===tab);
-  });
+  highlightTabs();
 }
 function render(){
   var v=view, html='';
   buyMapCache=null;
-  if(v.name==='today')html=todayView();
+  if(v.name.indexOf('sec:')===0)html=sectionView(v.name.slice(4));
+  else if(v.name==='today')html=todayView();
   else if(v.name==='reports')html=reportsView();
   else if(v.name==='expenses')html=expensesView();
   else if(v.name==='expense')html=expenseForm();
@@ -2715,9 +2965,35 @@ function go(name,id){
   window.scrollTo(0,0);
   if(navFromPop)return;
   var same=(name===prevName&&(id||null)===prevId);
-  if(name==='ops')navStack=[];
+  if(name==='ops'||name.indexOf('sec:')===0)navStack=[];
   else if(!same)navStack.push({v:prevName,i:prevId});
   if(navStack.length)armTrap();
+}
+
+/* زرار الرجوع: كل شاشة بترجع للشاشة اللي جواها في القسم، والقسم بيرجع للرئيسية */
+var BACK_MAP={
+  reports:'sec:acc', expenses:'sec:cash', expense:'sec:cash',
+  customer:'sec:customers', newCustomer:'sec:customers', promises:'sec:customers',
+  reminderRun:'sec:customers', collectPick:'sec:customers',
+  newItem:'sec:stock', editItem:'sec:stock',
+  stockIn:'sec:stock', stockOut:'sec:stock', countSheet:'sec:stock',
+  pickCust:'sale', quickItem:'sale', sale:'sec:sales', saleDone:'sec:sales',
+  sales:'sec:sales', saleDetail:'sales', sret:'sec:sales', retPick:'sec:sales',
+  drawer:'sec:cash', boxes:'sec:cash', boxForm:'boxes', transfer:'sec:cash',
+  acc:'sec:acc', accList:'acc', trial:'acc', income:'acc', opening:'acc', manual:'acc',
+  balance:'acc', cashflow:'acc', itemsAna:'acc', suggest:'acc', accCheck:'acc',
+  suppliers:'sec:purchases', supForm:'suppliers', supAcc:'suppliers', supPay:'supAcc',
+  purchases:'sec:purchases', pur:'sec:purchases', purDetail:'purchases', purRet:'purchases',
+  pickSup:'pur', supQuick:'pur',
+  stock:'sec:stock', customers:'sec:customers', today:'ops', install:'backup', backup:'ops'
+};
+function goBack(){
+  var v=view;
+  if(v.name==='editCustomer'||v.name==='debt'||v.name==='payment'||v.name==='promise'||v.name==='statement'){go('customer',v.id);return;}
+  if(v.name==='editEntry'){var e=entry(v.id);go('customer',e?e.customerId:null);return;}
+  var b=BACK_MAP[v.name];
+  if(b){go(b);return;}
+  go('ops');
 }
 
 /* ============================================================
@@ -3230,6 +3506,20 @@ function opsGo(k){
   if(k==='transfer'){go('transfer');return;}
   if(k==='acc'){go('acc');return;}
   if(k==='check'){go('accCheck');return;}
+  /* شاشات الأقسام الجديدة (المرحلة ١): كلها توجيه لشاشات موجودة، من غير أي تغيير في السلوك */
+  if(k==='sales'){go('sales');return;}
+  if(k==='purchases'){go('purchases');return;}
+  if(k==='items'){go('stock');return;}
+  if(k==='boxes'){go('boxes');return;}
+  if(k==='drawer'){go('drawer');return;}
+  if(k==='customers'){go('customers');return;}
+  if(k==='newCustomer'){go('newCustomer');return;}
+  if(k==='promises'){go('promises');return;}
+  if(k==='remind'){startReminders();return;}
+  if(k==='trial'){go('trial');return;}
+  if(k==='income'){view.month=view.month||thisMonth();go('income');return;}
+  if(k==='balance'){go('balance');return;}
+  if(k==='today'){go('today');return;}
   /* أي مفتاح مش معروف أو محرك الشاشات الجديدة مش جاهز: رسالة واضحة ورجوع للعمليات.
      ممنوع نفتح الزباين بصمت (كان ده بيحصل قبل كده). */
   var handled=false;
@@ -3240,35 +3530,69 @@ function opsGo(k){
   toast('الشاشة دي مش متاحة، حدّث التطبيق');
   go('ops');
 }
+/* ===== الرئيسية: شريط ٣ أرقام + بلوك لكل قسم بيتقفل ويتفتح ===== */
+function chipsHtml(sec,skip){
+  var c=uiCfg();
+  var items=sec.items.filter(function(it){return it.k!==skip&&!c.btnHidden[sec.id+':'+it.k];});
+  if(!items.length)return '';
+  return '<div class="chips">'+items.map(function(it){
+    return '<button class="chip2" data-act="opsOpen" data-id="'+esc(it.k)+'">'+esc(it.label)+'</button>';
+  }).join('')+'</div>';
+}
+function blockHtml(sec){
+  var c=uiCfg();
+  var num=secNum(sec);
+  if(c.closed[sec.id]){
+    return '<div class="blk closed" data-act="blkToggle" data-id="'+esc(sec.id)+'">'+
+      '<div class="blkh"><span class="blkn">'+esc(sec.label)+'</span>'+
+      '<span class="blkv">'+esc(num)+'</span><i class="chev">&#8249;</i></div></div>';
+  }
+  var items=sec.items.filter(function(it){return !c.btnHidden[sec.id+':'+it.k];});
+  return '<div class="blk open">'+
+    '<div class="blkh" data-act="blkToggle" data-id="'+esc(sec.id)+'">'+
+      '<span class="blkn">'+esc(sec.label)+'</span>'+
+      '<span class="blkv">'+esc(num)+'</span><i class="chev">&#8963;</i></div>'+
+    '<div class="blkg">'+(items.length?items.map(function(it){
+      return '<button class="blkb'+(it.primary?' primary':'')+'" data-act="opsOpen" data-id="'+esc(it.k)+'">'+
+        '<b>'+esc(it.label)+'</b><span>'+esc(it.sub)+'</span></button>';
+    }).join(''):'<div class="note" style="margin:2px 0">كل أزرار القسم مخفية — تقدر ترجّعها من الإعدادات.</div>')+'</div>'+
+    '<button class="blklink" data-act="secOpen" data-id="'+esc(sec.id)+'">كل حاجة في '+esc(sec.label)+' &#8250;</button>'+
+  '</div>';
+}
 function opsView(){
-  var g=opsGroups();
+  var c=uiCfg();
   var sp=boxesSplit();
   var tdList=todaySales();
   var tdTotal=0;tdList.forEach(function(x){tdTotal+=Math.round(Number(x.total)||0);});
-  /* شريط أرقام: أهم ٣ أرقام بيفتح عليهم التطبيق */
-  var html='<div class="card" style="padding:10px 8px;margin-bottom:10px">'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center">'+
-      '<div><div style="font-size:10.5px;color:#6b7280;font-weight:800">كاش الخزاين</div>'+
-        '<div style="font-size:15px;font-weight:900;color:#0f5132;margin-top:2px" dir="ltr">'+fmtMoney(sp.total)+' <span style="font-size:9.5px;font-weight:700;color:#6b7280">ج.م</span></div></div>'+
-      '<div><div style="font-size:10.5px;color:#6b7280;font-weight:800">عند الزباين</div>'+
-        '<div style="font-size:15px;font-weight:900;color:#b45309;margin-top:2px" dir="ltr">'+fmtMoney(totalOwed())+' <span style="font-size:9.5px;font-weight:700;color:#6b7280">ج.م</span></div></div>'+
-      '<div><div style="font-size:10.5px;color:#6b7280;font-weight:800">مبيعات النهاردة</div>'+
-        '<div style="font-size:15px;font-weight:900;color:#0f5132;margin-top:2px" dir="ltr">'+fmtMoney(tdTotal)+' <span style="font-size:9.5px;font-weight:700;color:#6b7280">ج.م</span></div></div>'+
-    '</div>'+
-    '<button class="btn ghost sm" style="margin-top:8px" data-act="opsOpen" data-id="acc">دفتر المحاسبة والتقارير</button>'+
+  var html='<div class="topbar3">'+
+    '<button class="tb3" data-act="secOpen" data-id="cash"><span>كاش الخزاين</span><b dir="ltr">'+fmtMoney(sp.total)+'</b></button>'+
+    '<button class="tb3" data-act="secOpen" data-id="customers"><span>عند الزباين</span><b dir="ltr">'+fmtMoney(totalOwed())+'</b></button>'+
+    '<button class="tb3" data-act="secOpen" data-id="sales"><span>مبيعات النهاردة</span><b dir="ltr">'+fmtMoney(tdTotal)+'</b></button>'+
   '</div>';
-  g.forEach(function(grp){
-    var odd=grp.items.length%2===1;
-    html+='<div class="card" style="padding:10px 12px"><div style="font-size:12.5px;font-weight:900;margin-bottom:6px;color:#374151">'+esc(grp.title)+'</div>'+
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+
-      grp.items.map(function(it,ix){
-        var full=(odd&&ix===grp.items.length-1);
-        return '<button data-act="opsOpen" data-id="'+it.k+'"'+(full?' style="grid-column:1/-1;text-align:right;padding:8px 10px;border-radius:12px;border:1px solid #d9e3dd;background:#fff;font-family:inherit"':' style="text-align:right;padding:8px 10px;border-radius:12px;border:1px solid #d9e3dd;background:#fff;font-family:inherit"')+'>'+
-          '<div style="font-size:13.5px;font-weight:900;color:#0f5132">'+esc(it.label)+'</div>'+
-          '<div style="font-size:10.5px;color:#6b7280;margin-top:1px">'+esc(it.sub)+'</div></button>';
-      }).join('')+'</div></div>';
-  });
+  var vis=SECTIONS.filter(function(s){return !c.hidden[s.id];});
+  if(vis.length){
+    html+=vis.map(blockHtml).join('');
+  }else{
+    html+='<div class="card"><div class="note" style="margin:0">كل الأقسام مخفية. افتح اللي محتاجه من الإعدادات.</div></div>';
+  }
+  html+='<div class="card"><div class="allh">كل الأقسام</div><div class="chips">'+
+    SECTIONS.map(function(s){
+      return '<button class="chip2'+(c.hidden[s.id]?' off':'')+'" data-act="secOpen" data-id="'+esc(s.id)+'">'+esc(s.label)+'</button>';
+    }).join('')+'</div>'+
+    '<button class="blklink" data-act="goBackup">الإعدادات</button></div>';
   return html;
+}
+/* شاشة القسم: أزرار القسم فوق، وتحتها الشاشة اللي بتخصه */
+function sectionView(id){
+  var sec=secOf(id);
+  if(!sec)return '<div class="empty">القسم مش موجود</div>';
+  if(id==='customers')return chipsHtml(sec,'customers')+customersView();
+  if(id==='stock')return chipsHtml(sec,'items')+stockView();
+  if(id==='purchases')return chipsHtml(sec,'purchases')+window.DM_ACC.render('purchases');
+  if(id==='cash')return chipsHtml(sec,'boxes')+boxesView();
+  if(id==='acc')return chipsHtml(sec,'acc')+accHomeView();
+  if(id==='sales')return chipsHtml(sec,'sales')+salesView();
+  return chipsHtml(sec,null);
 }
 
 /* ============================================================
@@ -4156,6 +4480,12 @@ app.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');
   if(!el)return;
   var act=el.getAttribute('data-act'), id=el.getAttribute('data-id');
+  if(act==='secOpen'){go('sec:'+(id||'sales'));return;}
+  if(act==='blkToggle'){uiCfgSet(function(c){if(c.closed[id])delete c.closed[id];else c.closed[id]=1;});render();return;}
+  if(act==='secToggle'){uiCfgSet(function(c){if(c.hidden[id])delete c.hidden[id];else c.hidden[id]=1;});renderTabs();render();return;}
+  if(act==='btnToggle'){uiCfgSet(function(c){if(c.btnHidden[id])delete c.btnHidden[id];else c.btnHidden[id]=1;});render();return;}
+  if(act==='tabPick'){toggleTab(id);return;}
+  if(act==='setgToggle'){uiCfgSet(function(c){if(c.groups[id])delete c.groups[id];else c.groups[id]=1;});render();return;}
   if(act==='opsOpen')opsGo(id);
   else if(act==='open')go('customer',id);
   else if(act==='newCustomer')go('newCustomer');
@@ -4394,47 +4724,21 @@ app.addEventListener('change',function(e){
   }
 });
 
-hBack.addEventListener('click',function(){
-  var v=view;
-  if(v.name==='reports'||v.name==='expenses'||v.name==='expense')go('today');
-  else if(v.name==='customer')go('customers');
-  else if(v.name==='newCustomer')go('customers');
-  else if(v.name==='editCustomer'||v.name==='debt'||v.name==='payment')go('customer',v.id);
-  else if(v.name==='editEntry'){var e=entry(v.id);go('customer',e?e.customerId:null);}
-  else if(v.name==='newItem'||v.name==='editItem')go('stock');
-  else if(v.name==='pickCust')go('sale');
-  else if(v.name==='quickItem')go('sale');
-  else if(v.name==='drawer')go('today');
-  else if(v.name==='boxes')go('backup');
-  else if(v.name==='boxForm')go('boxes');
-  else if(v.name==='stockIn'||v.name==='stockOut'||v.name==='countSheet'||v.name==='retPick'||v.name==='collectPick')go('ops');
-  else if(v.name==='transfer')go('boxes');
-  else if(v.name==='acc'||v.name==='accList'||v.name==='trial'||v.name==='income'||v.name==='opening'||v.name==='manual')go('reports');
-  else if(v.name==='saleDone')go('customers');
-  else if(v.name==='sales')go('stock');
-  else if(v.name==='promises')go('customers');
-  else if(v.name==='promise')go('customer',v.id);
-  else if(v.name==='reminderRun')go('customers');
-  else if(v.name==='statement')go('customer',v.id);
-  else if(v.name==='saleDetail')go('sales');
-  else if(v.name==='sale')go('customers');
-  else go('customers');
-});
+hBack.addEventListener('click',goBack);
 
 var hTitleEl=document.getElementById('hTitle');
 if(hTitleEl){hTitleEl.style.cursor='pointer';hTitleEl.addEventListener('click',function(){go('ops');});}
+var hGearEl=document.getElementById('hGear');
+if(hGearEl)hGearEl.addEventListener('click',function(){go('backup');});
 
 tabs.addEventListener('click',function(e){
   var b=e.target.closest('[data-tab]');
   if(!b)return;
   var t=b.getAttribute('data-tab');
-  if(t==='ops')go('ops');
-  else if(t==='today')go('today');
-  else if(t==='customers')go('customers');
+  if(t==='home')go('ops');
   else if(t==='sale')go('sale');
-  else if(t==='stock')go('stock');
-  else if(t==='backup')go('backup');
-  else if(t==='install')go('install');
+  else if(t==='today')go('today');
+  else if(tabTarget(t)&&tabTarget(t).kind==='sec')go('sec:'+t);
 });
 
 /* ============================================================
@@ -4550,6 +4854,7 @@ function boot(){
     applyUi();
     return askPersist().then(estimateUsage).then(function(){
       splash.classList.add('hidden');
+      renderTabs();
       render();
       if(S.meta.pinHash||bioOn())startPin('unlock');
       if(mig9&&mig9.migrated&&!mig.migrated){
@@ -4577,6 +4882,7 @@ function boot(){
   }).catch(function(err){
     if(window.console)console.error('boot',err);
     splash.classList.add('hidden');
+    renderTabs();
     render();
     toast('فيه مشكلة في التخزين — التطبيق شغال بس ممكن ميحفظش');
   });
